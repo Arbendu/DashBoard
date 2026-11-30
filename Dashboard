@@ -1077,9 +1077,10 @@ export function BackButton({ onBack }) {
 /* ---------------------------------------------------------------------- */
 
 import React, { useEffect, useMemo } from "react";
-import { Box, Button, CircularProgress, Typography } from "@mui/material";
+import { Box, Button, Typography } from "@mui/material";
 import useApi from "../../hooks/useApi"; // adjust path to match your project structure
 import DepositsLoansDashboard from "./DepositsLoansDashboard";
+import Loading from "./Loading";
 import mapApiToDashboardData from "./MapApiToDashboardData";
 import { mapTrendDataToSections, TREND_DATA_ENDPOINT } from "./trendApi";
 import { textSecondarySx } from "./Common";
@@ -1129,21 +1130,7 @@ export default function DashboardPage() {
   const hasError = error || trendError;
 
   if (isLoading) {
-    return (
-      <Box
-        sx={{
-          display: "flex",
-          flexDirection: "column",
-          alignItems: "center",
-          justifyContent: "center",
-          minHeight: "60vh",
-          gap: 2,
-        }}
-      >
-        <CircularProgress />
-        <Typography sx={textSecondarySx}>Loading dashboard…</Typography>
-      </Box>
-    );
+    return <Loading label="Loading Dashboard…" labelSx={textSecondarySx} minHeight="calc(100vh - 64px)" />;
   }
 
   if (hasError) {
@@ -1209,6 +1196,7 @@ export default function DashboardPage() {
     />
   );
 }
+
 
 
 
@@ -3739,3 +3727,180 @@ export function buildTreemap(items, x, y, w, h, horizontal = true) {
     ...buildTreemap(secondGroup, x, y + h1, w, h - h1, true),
   ];
 }
+
+
+
+
+
+
+
+
+
+
+
+/* ---------------------------------------------------------------------- */
+/*  Loading.jsx — reusable Circular Dot (orbiting dots) loading spinner.    */
+/*                                                                        */
+/*  - Pure CSS animation (transform + opacity only) → runs on the GPU       */
+/*    compositor, no JS timers, no re-renders while spinning.              */
+/*  - Everything is sized in percentages of the container, so the whole    */
+/*    spinner scales perfectly from a single `size` prop (number = px, or  */
+/*    any CSS length such as "clamp(48px, 8vw, 88px)").                    */
+/*  - Honors `prefers-reduced-motion` (slows down instead of removing the  */
+/*    cue, so users still see that something is loading).                  */
+/*  - Accessible: role="status" + aria-live + aria-label.                  */
+/*  - No new dependencies — MUI only, same as the rest of the project.     */
+/*                                                                        */
+/*  Usage:                                                                */
+/*    <Loading />                                                         */
+/*    <Loading label="Loading dashboard…" />                              */
+/*    <Loading size={40} inline />          // no centering wrapper       */
+/*    <Loading size="clamp(48px, 8vw, 88px)" minHeight="40vh" />          */
+/* ---------------------------------------------------------------------- */
+
+import React, { memo } from "react";
+import { Box, Typography } from "@mui/material";
+import { keyframes } from "@mui/material/styles";
+
+/* ---- Animations --------------------------------------------------------- */
+
+const orbit = keyframes`
+  from { transform: rotate(0deg); }
+  to   { transform: rotate(360deg); }
+`;
+
+// Each dot breathes between 55% and 100% scale while fading slightly, which
+// (combined with the staggered delays below) gives the "comet tail" feel.
+const breathe = keyframes`
+  0%, 100% { transform: scale(0.55); opacity: 0.55; }
+  50%      { transform: scale(1);    opacity: 1;    }
+`;
+
+/* ---- Dot configuration ---------------------------------------------------
+   `d` = dot diameter as a % of the spinner size. Varying sizes + a warm
+   orange → coral → pink → magenta palette, matching the reference design. */
+
+const ORBIT_RADIUS = 36; // % of spinner size (dot centres sit on this circle)
+const ORBIT_DURATION_S = 2.4;
+const PULSE_DURATION_S = 1.6;
+
+const DOTS = [
+  { color: "#142D4E", d: 13 }, 
+  { color: "#1E3A5F", d: 15 }, 
+  { color: "#254B70", d: 12 }, 
+  { color: "#285B78", d: 14 }, 
+  { color: "#176B70", d: 11 }, 
+  { color: "#369baf", d: 13 },
+  { color: "#4450b9", d: 16 }, 
+  { color: "#521774", d: 12 }, 
+];
+
+/* ---- Component ---------------------------------------------------------- */
+
+function Loading({
+  size = 64,
+  label,
+  inline = false,
+  fullScreen = false,
+  minHeight = "60vh",
+  gap = 2,
+  labelSx,
+  sx,
+}) {
+  const spinner = (
+    <Box
+      role="status"
+      aria-live="polite"
+      aria-label={label || "Loading"}
+      sx={{
+        position: "relative",
+        width: size,
+        height: size,
+        flexShrink: 0,
+        contain: "layout paint size", // isolate repaints from the page
+      }}
+    >
+      <Box
+        aria-hidden="true"
+        sx={{
+          position: "absolute",
+          inset: 0,
+          willChange: "transform",
+          animation: `${orbit} ${ORBIT_DURATION_S}s linear infinite`,
+          "@media (prefers-reduced-motion: reduce)": {
+            animationDuration: `${ORBIT_DURATION_S * 3}s`,
+          },
+        }}
+      >
+        {DOTS.map(({ color, d }, i) => (
+          // Wrapper is rotated into position; the inner dot only animates
+          // scale/opacity, so the two transforms never fight each other.
+          <Box
+            key={i}
+            sx={{
+              position: "absolute",
+              inset: 0,
+              transform: `rotate(${(360 / DOTS.length) * i}deg)`,
+            }}
+          >
+            <Box
+              sx={{
+                position: "absolute",
+                top: `${50 - ORBIT_RADIUS - d / 2}%`,
+                left: `${50 - d / 2}%`,
+                width: `${d}%`,
+                aspectRatio: "1 / 1",
+                borderRadius: "50%",
+                backgroundColor: color,
+                willChange: "transform, opacity",
+                animation: `${breathe} ${PULSE_DURATION_S}s ease-in-out infinite`,
+                animationDelay: `${-(PULSE_DURATION_S / DOTS.length) * i}s`,
+                "@media (prefers-reduced-motion: reduce)": {
+                  animation: "none",
+                },
+              }}
+            />
+          </Box>
+        ))}
+      </Box>
+    </Box>
+  );
+
+  if (inline && !label) return spinner;
+
+  return (
+    <Box
+      sx={{
+        display: inline ? "inline-flex" : "flex",
+        flexDirection: "column",
+        alignItems: "center",
+        justifyContent: "center",
+        gap,
+        ...(fullScreen
+          ? {
+              position: "fixed",
+              inset: 0,
+              zIndex: (theme) => theme.zIndex.modal,
+              backgroundColor: "background.default",
+            }
+          : inline
+            ? null
+            : { minHeight, width: "100%" }),
+        ...sx,
+      }}
+    >
+      {spinner}
+      {label && (
+        <Typography
+          variant="body2"
+          color="text.secondary"
+          sx={{ letterSpacing: 0.2, ...labelSx }}
+        >
+          {label}
+        </Typography>
+      )}
+    </Box>
+  );
+}
+
+export default memo(Loading);
