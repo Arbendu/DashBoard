@@ -1,0 +1,559 @@
+// Api
+
+api/dashboard/forecast-data
+
+
+// Response
+{
+    "data": {
+        "trendsDashboardData": {
+            "YSA": {
+                "casaRatioTrends": {
+                    "data": [
+                        {
+                            "date": "19-04-2026",
+                            "values": [
+                                14.039408866995073
+                            ]
+                        },
+                        {
+                            "date": "20-04-2026",
+                            "values": [
+                                14.039408866995073
+                            ]
+                        },
+                        {
+                            "date": "21-04-2026",
+                            "values": [
+                                14.039408866995073
+                            ]
+                        },
+                        {
+                            "date": "22-04-2026",
+                            "values": [
+                                14.039408866995073
+                            ]
+                        },
+                        {
+                            "date": "23-04-2026",
+                            "values": [
+                                14.039408866995073
+                            ]
+                        },
+                        {
+                            "date": "24-04-2026",
+                            "values": [
+                                14.039408866995073
+                            ]
+                        },
+                        {
+                            "date": "25-04-2026",
+                            "values": [
+                                14.039408866995073
+                            ]
+                        }
+                    ],
+                    "key": "casaRatioTrends",
+                    "products": [
+                        {
+                            "name": "CASA Ratio"
+                        }
+                    ],
+                    "subTitle": "Casa Ratio ",
+                    "title": "CASA Ratio Trends"
+                },
+                "totalDeposits": {
+                    "data": [
+                        {
+                            "date": "19-04-2026",
+                            "values": [
+                                45.0,
+                                12.0,
+                                78.0,
+                                33.0,
+                                56.0,
+                                91.0,
+                                27.0,
+                                64.0
+                            ],
+                            "totalvalue": 406.0
+                        },
+                        {
+                            "date": "20-04-2026",
+                            "values": [
+                                45.0,
+                                12.0,
+                                78.0,
+                                33.0,
+                                56.0,
+                                91.0,
+                                27.0,
+                                64.0
+                            ],
+                            "totalvalue": 406.0
+                        },
+                        {
+                            "date": "21-04-2026",
+                            "values": [
+                                45.0,
+                                12.0,
+                                78.0,
+                                33.0,
+                                56.0,
+                                91.0,
+                                27.0,
+                                64.0
+                            ],
+                            "totalvalue": 406.0
+                        },
+                        {
+                            "date": "22-04-2026",
+                            "values": [
+                                45.0,
+                                12.0,
+                                78.0,
+                                33.0,
+                                56.0,
+                                91.0,
+                                27.0,
+                                64.0
+                            ],
+                            "totalvalue": 406.0
+                        },
+                        {
+                            "date": "23-04-2026",
+                            "values": [
+                                45.0,
+                                12.0,
+                                78.0,
+                                33.0,
+                                56.0,
+                                91.0,
+                                27.0,
+                                64.0
+                            ],
+                            "totalvalue": 406.0
+                        },
+                        {
+                            "date": "24-04-2026",
+                            "values": [
+                                45.0,
+                                12.0,
+                                78.0,
+                                33.0,
+                                56.0,
+                                91.0,
+                                27.0,
+                                64.0
+                            ],
+                            "totalvalue": 406.0
+                        },
+                        {
+                            "date": "25-04-2026",
+                            "values": [
+                                45.0,
+                                12.0,
+                                78.0,
+                                33.0,
+                                56.0,
+                                91.0,
+                                27.0,
+                                64.0
+                            ],
+                            "totalvalue": 406.0
+                        }
+                    ],
+                    "key": "totalDeposits",
+                    "products": [
+                        {
+                            "type": "Deposit",
+                            "name": "Saving Bank A/c",
+                            "subType": "Demand Deposit",
+                            "code": "01039"
+                        },
+                        {
+                            "type": "Deposit",
+                            "name": "Current A/c",
+                            "subType": "Demand Deposit",
+                            "code": "01059"
+                        },
+                        {
+                            "type": "Deposit",
+                            "name": "Cash Credit Cr Balance",
+                            "subType": "Demand Deposit",
+                            "code": "01069"
+                        },
+                        {
+                            "type": "Deposit",
+                            "name": "Other Demand Deposit ",
+                            "subType": "Demand Deposit",
+                            "code": "01099"
+                        },
+                        {
+                            "type": "Deposit",
+                            "name": "term deposit ",
+                            "subType": "Time Deposit",
+                            "code": "01129"
+                        },
+                        {
+                            "type": "Deposit",
+                            "name": "Special Term Deposit ",
+                            "subType": "Time Deposit",
+                            "code": "01149"
+                        },
+                        {
+                            "type": "Deposit",
+                            "name": "Other Term Deposit ",
+                            "subType": "Time Deposit",
+                            "code": "01169"
+                        },
+                        {
+                            "type": "Deposit",
+                            "name": "Certificate of Deposit ",
+                            "subType": "Time Deposit",
+                            "code": "02767"
+                        }
+                    ],
+                    "subTitle": "Total Deposit Trends ",
+                    "title": "Total Deposits"
+                },
+                "demandDeposits": {
+                    "data": [
+                        {
+                            "date": "19-04-2026",
+                            "values": [
+                                45.0,
+                                12.0,
+                                78.0,
+                                33.0
+                            ],
+                            "totalvalue": 168.0
+                        },
+                        {
+                            "date": "20-04-2026",
+                            "values": [
+                                45.0,
+                                12.0,
+                                78.0,
+                                33.0
+                            ],
+                            "totalvalue": 168.0
+                        },
+                        {
+                            "date": "21-04-2026",
+                            "values": [
+                                45.0,
+                                12.0,
+                                78.0,
+                                33.0
+                            ],
+                            "totalvalue": 168.0
+                        },
+                        {
+                            "date": "22-04-2026",
+                            "values": [
+                                45.0,
+                                12.0,
+                                78.0,
+                                33.0
+                            ],
+                            "totalvalue": 168.0
+                        },
+                        {
+                            "date": "23-04-2026",
+                            "values": [
+                                45.0,
+                                12.0,
+                                78.0,
+                                33.0
+                            ],
+                            "totalvalue": 168.0
+                        },
+                        {
+                            "date": "24-04-2026",
+                            "values": [
+                                45.0,
+                                12.0,
+                                78.0,
+                                33.0
+                            ],
+                            "totalvalue": 168.0
+                        },
+                        {
+                            "date": "25-04-2026",
+                            "values": [
+                                45.0,
+                                12.0,
+                                78.0,
+                                33.0
+                            ],
+                            "totalvalue": 168.0
+                        }
+                    ],
+                    "key": "demandDeposits",
+                    "products": [
+                        {
+                            "type": "Deposit",
+                            "name": "Saving Bank A/c",
+                            "subType": "Demand Deposit",
+                            "code": "01039"
+                        },
+                        {
+                            "type": "Deposit",
+                            "name": "Current A/c",
+                            "subType": "Demand Deposit",
+                            "code": "01059"
+                        },
+                        {
+                            "type": "Deposit",
+                            "name": "Cash Credit Cr Balance",
+                            "subType": "Demand Deposit",
+                            "code": "01069"
+                        },
+                        {
+                            "type": "Deposit",
+                            "name": "Other Demand Deposit ",
+                            "subType": "Demand Deposit",
+                            "code": "01099"
+                        }
+                    ],
+                    "title": "Demand Deposits"
+                },
+                "timeDeposits": {
+                    "data": [
+                        {
+                            "date": "19-04-2026",
+                            "values": [
+                                56.0,
+                                91.0,
+                                27.0,
+                                64.0
+                            ],
+                            "totalvalue": 238.0
+                        },
+                        {
+                            "date": "20-04-2026",
+                            "values": [
+                                56.0,
+                                91.0,
+                                27.0,
+                                64.0
+                            ],
+                            "totalvalue": 238.0
+                        },
+                        {
+                            "date": "21-04-2026",
+                            "values": [
+                                56.0,
+                                91.0,
+                                27.0,
+                                64.0
+                            ],
+                            "totalvalue": 238.0
+                        },
+                        {
+                            "date": "22-04-2026",
+                            "values": [
+                                56.0,
+                                91.0,
+                                27.0,
+                                64.0
+                            ],
+                            "totalvalue": 238.0
+                        },
+                        {
+                            "date": "23-04-2026",
+                            "values": [
+                                56.0,
+                                91.0,
+                                27.0,
+                                64.0
+                            ],
+                            "totalvalue": 238.0
+                        },
+                        {
+                            "date": "24-04-2026",
+                            "values": [
+                                56.0,
+                                91.0,
+                                27.0,
+                                64.0
+                            ],
+                            "totalvalue": 238.0
+                        },
+                        {
+                            "date": "25-04-2026",
+                            "values": [
+                                56.0,
+                                91.0,
+                                27.0,
+                                64.0
+                            ],
+                            "totalvalue": 238.0
+                        }
+                    ],
+                    "key": "timeDeposits",
+                    "products": [
+                        {
+                            "type": "Deposit",
+                            "name": "term deposit ",
+                            "subType": "Time Deposit",
+                            "code": "01129"
+                        },
+                        {
+                            "type": "Deposit",
+                            "name": "Special Term Deposit ",
+                            "subType": "Time Deposit",
+                            "code": "01149"
+                        },
+                        {
+                            "type": "Deposit",
+                            "name": "Other Term Deposit ",
+                            "subType": "Time Deposit",
+                            "code": "01169"
+                        },
+                        {
+                            "type": "Deposit",
+                            "name": "Certificate of Deposit ",
+                            "subType": "Time Deposit",
+                            "code": "02767"
+                        }
+                    ],
+                    "title": "Time Deposits"
+                },
+                "loans": {
+                    "data": [
+                        {
+                            "date": "19-04-2026",
+                            "values": [
+                                19.0,
+                                82.0,
+                                41.0,
+                                55.0,
+                                73.0,
+                                79.0
+                            ],
+                            "totalvalue": 349.0
+                        },
+                        {
+                            "date": "20-04-2026",
+                            "values": [
+                                19.0,
+                                82.0,
+                                41.0,
+                                55.0,
+                                73.0,
+                                79.0
+                            ],
+                            "totalvalue": 349.0
+                        },
+                        {
+                            "date": "21-04-2026",
+                            "values": [
+                                19.0,
+                                82.0,
+                                41.0,
+                                55.0,
+                                73.0,
+                                79.0
+                            ],
+                            "totalvalue": 349.0
+                        },
+                        {
+                            "date": "22-04-2026",
+                            "values": [
+                                19.0,
+                                82.0,
+                                41.0,
+                                55.0,
+                                73.0,
+                                79.0
+                            ],
+                            "totalvalue": 349.0
+                        },
+                        {
+                            "date": "23-04-2026",
+                            "values": [
+                                19.0,
+                                82.0,
+                                41.0,
+                                55.0,
+                                73.0,
+                                79.0
+                            ],
+                            "totalvalue": 349.0
+                        },
+                        {
+                            "date": "24-04-2026",
+                            "values": [
+                                19.0,
+                                82.0,
+                                41.0,
+                                55.0,
+                                73.0,
+                                79.0
+                            ],
+                            "totalvalue": 349.0
+                        },
+                        {
+                            "date": "25-04-2026",
+                            "values": [
+                                19.0,
+                                82.0,
+                                41.0,
+                                55.0,
+                                73.0,
+                                79.0
+                            ],
+                            "totalvalue": 349.0
+                        }
+                    ],
+                    "key": "loans",
+                    "products": [
+                        {
+                            "type": "Loan",
+                            "name": "Bills Payable ",
+                            "subType": "Loan",
+                            "code": "20159"
+                        },
+                        {
+                            "type": "Loan",
+                            "name": "Demand Loan ",
+                            "subType": "Loan",
+                            "code": "20172"
+                        },
+                        {
+                            "type": "Loan",
+                            "name": "Cash Credit ",
+                            "subType": "Loan",
+                            "code": "20190"
+                        },
+                        {
+                            "type": "Loan",
+                            "name": "Agri Cash Credit ",
+                            "subType": "Loan",
+                            "code": "20197"
+                        },
+                        {
+                            "type": "Loan",
+                            "name": "Overdraft ",
+                            "subType": "Loan",
+                            "code": "20208"
+                        },
+                        {
+                            "type": "Loan",
+                            "name": "Term Loan Account",
+                            "subType": "Loan",
+                            "code": "20239"
+                        }
+                    ],
+                    "subTitle": "Loans by category",
+                    "title": "Loans"
+                }
+            }
+        }
+    },
+    "message": "7-Day trend data loaded successfully",
+    "success": true,
+    "timestamp": "2026-11-30T09:36:25.374052300Z"
+}
