@@ -116,7 +116,8 @@ GET      "/DS/dashboard/trend-data"
                                 12.0,
                                 78.0,
                                 33.0
-                            ]
+                            ],
+                            "totalvalue": 168.0
                         },
                         {
                             "date": "13-04-2026",
@@ -125,7 +126,8 @@ GET      "/DS/dashboard/trend-data"
                                 10.0,
                                 80.0,
                                 35.0
-                            ]
+                            ]'
+                            "totalvalue": 170.0
                         },
                         {
                             "date": "14-04-2026",
@@ -134,7 +136,8 @@ GET      "/DS/dashboard/trend-data"
                                 14.0,
                                 76.0,
                                 31.0
-                            ]
+                            ],
+                            "totalvalue": 164.0
                         }
                     ],
                     "key": "demandDeposits",
@@ -175,7 +178,8 @@ GET      "/DS/dashboard/trend-data"
                                 91.0,
                                 27.0,
                                 64.0
-                            ]
+                            ],
+                            "totalvalue": 238.0
                         },
                         {
                             "date": "13-04-2026",
@@ -184,7 +188,8 @@ GET      "/DS/dashboard/trend-data"
                                 89.0,
                                 25.0,
                                 66.0
-                            ]
+                            ],
+                            "totalvalue": 234.0
                         },
                         {
                             "date": "14-04-2026",
@@ -193,7 +198,8 @@ GET      "/DS/dashboard/trend-data"
                                 93.0,
                                 29.0,
                                 62.0
-                            ]
+                            ],
+                            "totalvalue": 242.0
                         }
                     ],
                     "key": "timeDeposits",
@@ -236,7 +242,8 @@ GET      "/DS/dashboard/trend-data"
                                 55.0,
                                 73.0,
                                 79.0
-                            ]
+                            ],
+                            "totalvalue": 168.0
                         },
                         {
                             "date": "13-04-2026",
@@ -247,7 +254,8 @@ GET      "/DS/dashboard/trend-data"
                                 57.0,
                                 71.0,
                                 77.0
-                            ]
+                            ],
+                            "totalvalue": 349.0
                         },
                         {
                             "date": "14-04-2026",
@@ -258,7 +266,8 @@ GET      "/DS/dashboard/trend-data"
                                 53.0,
                                 75.0,
                                 81.0
-                            ]
+                            ],
+                            "totalvalue": 349.0
                         }
                     ],
                     "key": "loans",
@@ -311,188 +320,3 @@ GET      "/DS/dashboard/trend-data"
     "timestamp": "2026-09-30T09:58:32.045194Z"
 }
 
-
-
-
-// For static data use this api(Static: Heat map, casa ratio)
-
-"/DS/dashboard/dashboard-data"
-
-{
-    "data": {
-        "staticDashboardData": null,
-        "staticDashboardDataa": {
-            "YSA": {
-                "casaratio": {
-                    "data": [
-                        {
-                            "casaValue": "Below 30%",
-                            "name": "Below"
-                        },
-                        {
-                            "casaValue": "30% – 50%",
-                            "name": "Mid"
-                        },
-                        {
-                            "casaValue": "Above 50%",
-                            "name": "Above"
-                        }
-                    ],
-                    "key": "casaratio",
-                    "subtitle": "Current portfolio mix",
-                    "title": "CASA Ratio",
-                    "value": 0.14039408866995073
-                },
-                "deposits": {
-                    "activeFilter": "All Deposit",
-                    "data": [
-                        {
-                            "name": "Certificate of Deposit ",
-                            "type": "Time Deposit",
-                            "value": 64.0
-                        },
-                        {
-                            "name": "Other Term Deposit ",
-                            "type": "Time Deposit",
-                            "value": 27.0
-                        },
-                        {
-                            "name": "Special Term Deposit ",
-                            "type": "Time Deposit",
-                            "value": 91.0
-                        },
-                        {
-                            "name": "term deposit ",
-                            "type": "Time Deposit",
-                            "value": 56.0
-                        },
-                        {
-                            "name": "Cash Credit Cr Balance",
-                            "type": "Demand Deposit",
-                            "value": 78.0
-                        },
-                        {
-                            "name": "Saving Bank A/c",
-                            "type": "Demand Deposit",
-                            "value": 45.0
-                        },
-                        {
-                            "name": "Current A/c",
-                            "type": "Demand Deposit",
-                            "value": 12.0
-                        },
-                        {
-                            "name": "Other Demand Deposit ",
-                            "type": "Demand Deposit",
-                            "value": 33.0
-                        }
-                    ],
-                    "filterOptions": [
-                        "All Deposit",
-                        "Demand Deposit",
-                        "Time Deposit"
-                    ],
-                    "key": "deposits",
-                    "subtitle": "Composition by category (₹ T)",
-                    "title": "Deposits"
-                },
-                "demanddeposits": {
-                    "data": [
-                        {
-                            "name": "Cash Credit Cr Balance",
-                            "type": "Demand Deposit",
-                            "value": 78.0
-                        },
-                        {
-                            "name": "Saving Bank A/c",
-                            "type": "Demand Deposit",
-                            "value": 45.0
-                        },
-                        {
-                            "name": "Current A/c",
-                            "type": "Demand Deposit",
-                            "value": 12.0
-                        },
-                        {
-                            "name": "Other Demand Deposit ",
-                            "type": "Demand Deposit",
-                            "value": 33.0
-                        }
-                    ],
-                    "key": "demanddeposits",
-                    "title": "Demand Deposits"
-                },
-                "timedeposits": {
-                    "data": [
-                        {
-                            "name": "Certificate of Deposit ",
-                            "type": "Time Deposit",
-                            "value": 64.0
-                        },
-                        {
-                            "name": "Other Term Deposit ",
-                            "type": "Time Deposit",
-                            "value": 27.0
-                        },
-                        {
-                            "name": "Special Term Deposit ",
-                            "type": "Time Deposit",
-                            "value": 91.0
-                        },
-                        {
-                            "name": "term deposit ",
-                            "type": "Time Deposit",
-                            "value": 56.0
-                        }
-                    ],
-                    "key": "timedeposits",
-                    "title": "Time Deposits"
-                },
-                "loans": {
-                    "activeFilter": "All Loans",
-                    "data": [
-                        {
-                            "name": "Term Loan Account",
-                            "type": "Loan",
-                            "value": 0.0
-                        },
-                        {
-                            "name": "Agri Cash Credit ",
-                            "type": "Loan",
-                            "value": 55.0
-                        },
-                        {
-                            "name": "Cash Credit ",
-                            "type": "Loan",
-                            "value": 41.0
-                        },
-                        {
-                            "name": "Demand Loan ",
-                            "type": "Loan",
-                            "value": 82.0
-                        },
-                        {
-                            "name": "Overdraft ",
-                            "type": "Loan",
-                            "value": 73.0
-                        },
-                        {
-                            "name": "Bills Payable ",
-                            "type": "Loan",
-                            "value": 19.0
-                        }
-                    ],
-                    "filterOptions": [
-                        "All Loans"
-                    ],
-                    "key": "loans",
-                    "subtitle": "Loans by category",
-                    "title": "Loans"
-                }
-            }
-        }
-    },
-    "message": "Dashboard overview stats loaded",
-    "success": true,
-    "timestamp": "2026-09-25T09:30:39.510574600Z"
-}
