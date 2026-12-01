@@ -11,6 +11,60 @@ GET      "/DS/dashboard/trend-data"
     "data": {
         "trendsDashboardData": {
             "YSA": {
+                "casaRatioTrends": {
+                    "data": [
+                        {
+                            "date": "12-04-2026",
+                            "values": [
+                                14.039408866995073
+                            ]
+                        },
+                        {
+                            "date": "13-04-2026",
+                            "values": [
+                                14.039408866995073
+                            ]
+                        },
+                        {
+                            "date": "14-04-2026",
+                            "values": [
+                                14.039408866995073
+                            ]
+                        },
+                        {
+                            "date": "15-04-2026",
+                            "values": [
+                                14.039408866995073
+                            ]
+                        },
+                        {
+                            "date": "16-04-2026",
+                            "values": [
+                                14.039408866995073
+                            ]
+                        },
+                        {
+                            "date": "17-04-2026",
+                            "values": [
+                                14.039408866995073
+                            ]
+                        },
+                        {
+                            "date": "18-04-2026",
+                            "values": [
+                                14.039408866995073
+                            ]
+                        }
+                    ],
+                    "key": "casaRatioTrends",
+                    "products": [
+                        {
+                            "name": "CASA Ratio"
+                        }
+                    ],
+                    "subTitle": "Casa Ratio ",
+                    "title": "CASA Ratio Trends"
+                },
                 "totalDeposits": {
                     "data": [
                         {
@@ -24,84 +78,143 @@ GET      "/DS/dashboard/trend-data"
                                 91.0,
                                 27.0,
                                 64.0
-                            ]
+                            ],
+                            "totalvalue": 406.0
                         },
                         {
                             "date": "13-04-2026",
                             "values": [
-                                48.0,
-                                10.0,
-                                80.0,
-                                35.0,
-                                54.0,
-                                89.0,
-                                25.0,
-                                66.0
-                            ]
+                                45.0,
+                                12.0,
+                                78.0,
+                                33.0,
+                                56.0,
+                                91.0,
+                                27.0,
+                                64.0
+                            ],
+                            "totalvalue": 406.0
                         },
                         {
                             "date": "14-04-2026",
                             "values": [
-                                43.0,
-                                14.0,
-                                76.0,
-                                31.0,
-                                58.0,
-                                93.0,
-                                29.0,
-                                62.0
-                            ]
+                                45.0,
+                                12.0,
+                                78.0,
+                                33.0,
+                                56.0,
+                                91.0,
+                                27.0,
+                                64.0
+                            ],
+                            "totalvalue": 406.0
+                        },
+                        {
+                            "date": "15-04-2026",
+                            "values": [
+                                45.0,
+                                12.0,
+                                78.0,
+                                33.0,
+                                56.0,
+                                91.0,
+                                27.0,
+                                64.0
+                            ],
+                            "totalvalue": 406.0
+                        },
+                        {
+                            "date": "16-04-2026",
+                            "values": [
+                                45.0,
+                                12.0,
+                                78.0,
+                                33.0,
+                                56.0,
+                                91.0,
+                                27.0,
+                                64.0
+                            ],
+                            "totalvalue": 406.0
+                        },
+                        {
+                            "date": "17-04-2026",
+                            "values": [
+                                45.0,
+                                12.0,
+                                78.0,
+                                33.0,
+                                56.0,
+                                91.0,
+                                27.0,
+                                64.0
+                            ],
+                            "totalvalue": 406.0
+                        },
+                        {
+                            "date": "18-04-2026",
+                            "values": [
+                                45.0,
+                                12.0,
+                                78.0,
+                                33.0,
+                                56.0,
+                                91.0,
+                                27.0,
+                                64.0
+                            ],
+                            "totalvalue": 406.0
                         }
                     ],
                     "key": "totalDeposits",
                     "products": [
                         {
-                            "subType": "Demand Deposit",
                             "code": "01039",
                             "type": "Deposit",
-                            "name": "Saving Bank A/c"
+                            "name": "Saving Bank A/c",
+                            "subType": "Demand Deposit"
                         },
                         {
-                            "subType": "Demand Deposit",
                             "code": "01059",
                             "type": "Deposit",
-                            "name": "Current A/c"
+                            "name": "Current A/c",
+                            "subType": "Demand Deposit"
                         },
                         {
-                            "subType": "Demand Deposit",
                             "code": "01069",
                             "type": "Deposit",
-                            "name": "Cash Credit Cr Balance"
+                            "name": "Cash Credit Cr Balance",
+                            "subType": "Demand Deposit"
                         },
                         {
-                            "subType": "Demand Deposit",
                             "code": "01099",
                             "type": "Deposit",
-                            "name": "Other Demand Deposit "
+                            "name": "Other Demand Deposit ",
+                            "subType": "Demand Deposit"
                         },
                         {
-                            "subType": "Time Deposit",
                             "code": "01129",
                             "type": "Deposit",
-                            "name": "term deposit "
+                            "name": "term deposit ",
+                            "subType": "Time Deposit"
                         },
                         {
-                            "subType": "Time Deposit",
                             "code": "01149",
                             "type": "Deposit",
-                            "name": "Special Term Deposit "
+                            "name": "Special Term Deposit ",
+                            "subType": "Time Deposit"
                         },
                         {
-                            "subType": "Time Deposit",
                             "code": "01169",
                             "type": "Deposit",
-                            "name": "Other Term Deposit "
+                            "name": "Other Term Deposit ",
+                            "subType": "Time Deposit"
                         },
                         {
-                            "subType": "Time Deposit",
                             "code": "02767",
                             "type": "Deposit",
-                            "name": "Certificate of Deposit "
+                            "name": "Certificate of Deposit ",
+                            "subType": "Time Deposit"
                         }
                     ],
                     "subTitle": "Total Deposit Trends ",
@@ -122,49 +235,89 @@ GET      "/DS/dashboard/trend-data"
                         {
                             "date": "13-04-2026",
                             "values": [
-                                48.0,
-                                10.0,
-                                80.0,
-                                35.0
-                            ]'
-                            "totalvalue": 170.0
+                                45.0,
+                                12.0,
+                                78.0,
+                                33.0
+                            ],
+                            "totalvalue": 168.0
                         },
                         {
                             "date": "14-04-2026",
                             "values": [
-                                43.0,
-                                14.0,
-                                76.0,
-                                31.0
+                                45.0,
+                                12.0,
+                                78.0,
+                                33.0
                             ],
-                            "totalvalue": 164.0
+                            "totalvalue": 168.0
+                        },
+                        {
+                            "date": "15-04-2026",
+                            "values": [
+                                45.0,
+                                12.0,
+                                78.0,
+                                33.0
+                            ],
+                            "totalvalue": 168.0
+                        },
+                        {
+                            "date": "16-04-2026",
+                            "values": [
+                                45.0,
+                                12.0,
+                                78.0,
+                                33.0
+                            ],
+                            "totalvalue": 168.0
+                        },
+                        {
+                            "date": "17-04-2026",
+                            "values": [
+                                45.0,
+                                12.0,
+                                78.0,
+                                33.0
+                            ],
+                            "totalvalue": 168.0
+                        },
+                        {
+                            "date": "18-04-2026",
+                            "values": [
+                                45.0,
+                                12.0,
+                                78.0,
+                                33.0
+                            ],
+                            "totalvalue": 168.0
                         }
                     ],
                     "key": "demandDeposits",
                     "products": [
                         {
-                            "subType": "Demand Deposit",
                             "code": "01039",
                             "type": "Deposit",
-                            "name": "Saving Bank A/c"
+                            "name": "Saving Bank A/c",
+                            "subType": "Demand Deposit"
                         },
                         {
-                            "subType": "Demand Deposit",
                             "code": "01059",
                             "type": "Deposit",
-                            "name": "Current A/c"
+                            "name": "Current A/c",
+                            "subType": "Demand Deposit"
                         },
                         {
-                            "subType": "Demand Deposit",
                             "code": "01069",
                             "type": "Deposit",
-                            "name": "Cash Credit Cr Balance"
+                            "name": "Cash Credit Cr Balance",
+                            "subType": "Demand Deposit"
                         },
                         {
-                            "subType": "Demand Deposit",
                             "code": "01099",
                             "type": "Deposit",
-                            "name": "Other Demand Deposit "
+                            "name": "Other Demand Deposit ",
+                            "subType": "Demand Deposit"
                         }
                     ],
                     "title": "Demand Deposits"
@@ -184,49 +337,89 @@ GET      "/DS/dashboard/trend-data"
                         {
                             "date": "13-04-2026",
                             "values": [
-                                54.0,
-                                89.0,
-                                25.0,
-                                66.0
+                                56.0,
+                                91.0,
+                                27.0,
+                                64.0
                             ],
-                            "totalvalue": 234.0
+                            "totalvalue": 238.0
                         },
                         {
                             "date": "14-04-2026",
                             "values": [
-                                58.0,
-                                93.0,
-                                29.0,
-                                62.0
+                                56.0,
+                                91.0,
+                                27.0,
+                                64.0
                             ],
-                            "totalvalue": 242.0
+                            "totalvalue": 238.0
+                        },
+                        {
+                            "date": "15-04-2026",
+                            "values": [
+                                56.0,
+                                91.0,
+                                27.0,
+                                64.0
+                            ],
+                            "totalvalue": 238.0
+                        },
+                        {
+                            "date": "16-04-2026",
+                            "values": [
+                                56.0,
+                                91.0,
+                                27.0,
+                                64.0
+                            ],
+                            "totalvalue": 238.0
+                        },
+                        {
+                            "date": "17-04-2026",
+                            "values": [
+                                56.0,
+                                91.0,
+                                27.0,
+                                64.0
+                            ],
+                            "totalvalue": 238.0
+                        },
+                        {
+                            "date": "18-04-2026",
+                            "values": [
+                                56.0,
+                                91.0,
+                                27.0,
+                                64.0
+                            ],
+                            "totalvalue": 238.0
                         }
                     ],
                     "key": "timeDeposits",
                     "products": [
                         {
-                            "subType": "Time Deposit",
                             "code": "01129",
                             "type": "Deposit",
-                            "name": "term deposit "
+                            "name": "term deposit ",
+                            "subType": "Time Deposit"
                         },
                         {
-                            "subType": "Time Deposit",
                             "code": "01149",
                             "type": "Deposit",
-                            "name": "Special Term Deposit "
+                            "name": "Special Term Deposit ",
+                            "subType": "Time Deposit"
                         },
                         {
-                            "subType": "Time Deposit",
                             "code": "01169",
                             "type": "Deposit",
-                            "name": "Other Term Deposit "
+                            "name": "Other Term Deposit ",
+                            "subType": "Time Deposit"
                         },
                         {
-                            "subType": "Time Deposit",
                             "code": "02767",
                             "type": "Deposit",
-                            "name": "Certificate of Deposit "
+                            "name": "Certificate of Deposit ",
+                            "subType": "Time Deposit"
                         }
                     ],
                     "title": "Time Deposits"
@@ -243,29 +436,77 @@ GET      "/DS/dashboard/trend-data"
                                 73.0,
                                 79.0
                             ],
-                            "totalvalue": 168.0
+                            "totalvalue": 349.0
                         },
                         {
                             "date": "13-04-2026",
                             "values": [
-                                21.0,
-                                84.0,
-                                39.0,
-                                57.0,
-                                71.0,
-                                77.0
+                                19.0,
+                                82.0,
+                                41.0,
+                                55.0,
+                                73.0,
+                                79.0
                             ],
                             "totalvalue": 349.0
                         },
                         {
                             "date": "14-04-2026",
                             "values": [
-                                17.0,
-                                80.0,
-                                43.0,
-                                53.0,
-                                75.0,
-                                81.0
+                                19.0,
+                                82.0,
+                                41.0,
+                                55.0,
+                                73.0,
+                                79.0
+                            ],
+                            "totalvalue": 349.0
+                        },
+                        {
+                            "date": "15-04-2026",
+                            "values": [
+                                19.0,
+                                82.0,
+                                41.0,
+                                55.0,
+                                73.0,
+                                79.0
+                            ],
+                            "totalvalue": 349.0
+                        },
+                        {
+                            "date": "16-04-2026",
+                            "values": [
+                                19.0,
+                                82.0,
+                                41.0,
+                                55.0,
+                                73.0,
+                                79.0
+                            ],
+                            "totalvalue": 349.0
+                        },
+                        {
+                            "date": "17-04-2026",
+                            "values": [
+                                19.0,
+                                82.0,
+                                41.0,
+                                55.0,
+                                73.0,
+                                79.0
+                            ],
+                            "totalvalue": 349.0
+                        },
+                        {
+                            "date": "18-04-2026",
+                            "values": [
+                                19.0,
+                                82.0,
+                                41.0,
+                                55.0,
+                                73.0,
+                                79.0
                             ],
                             "totalvalue": 349.0
                         }
@@ -273,40 +514,40 @@ GET      "/DS/dashboard/trend-data"
                     "key": "loans",
                     "products": [
                         {
-                            "subType": "Loan",
                             "code": "20159",
                             "type": "Loan",
-                            "name": "Bills Payable "
+                            "name": "Bills Payable ",
+                            "subType": "Loan"
                         },
                         {
-                            "subType": "Loan",
                             "code": "20172",
                             "type": "Loan",
-                            "name": "Demand Loan "
+                            "name": "Demand Loan ",
+                            "subType": "Loan"
                         },
                         {
-                            "subType": "Loan",
                             "code": "20190",
                             "type": "Loan",
-                            "name": "Cash Credit "
+                            "name": "Cash Credit ",
+                            "subType": "Loan"
                         },
                         {
-                            "subType": "Loan",
                             "code": "20197",
                             "type": "Loan",
-                            "name": "Agri Cash Credit "
+                            "name": "Agri Cash Credit ",
+                            "subType": "Loan"
                         },
                         {
-                            "subType": "Loan",
                             "code": "20208",
                             "type": "Loan",
-                            "name": "Overdraft "
+                            "name": "Overdraft ",
+                            "subType": "Loan"
                         },
                         {
-                            "subType": "Loan",
                             "code": "20239",
                             "type": "Loan",
-                            "name": "Term Loan Account"
+                            "name": "Term Loan Account",
+                            "subType": "Loan"
                         }
                     ],
                     "subTitle": "Loans by category",
@@ -317,6 +558,6 @@ GET      "/DS/dashboard/trend-data"
     },
     "message": "7-Day trend data loaded successfully",
     "success": true,
-    "timestamp": "2026-09-30T09:58:32.045194Z"
+    "timestamp": "2026-12-01T11:08:21.351501Z"
 }
 
