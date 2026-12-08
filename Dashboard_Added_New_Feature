@@ -1,1 +1,921 @@
+/* ---------------------------------------------------------------------- */
+/*  DashboardOverview.jsx                                                  */
+/*  Top box of the dashboard — ONE panel holding two rows:                 */
+/*    Row 1: "Welcome {first name}!" (left) + search field (right).        */
+/*    Row 2: KPI cards in an auto-sliding row (5 visible, the rest slide). */
+/*                                                                         */
+/*  Card values, tags and charts are derived from the trend-data and       */
+/*  forecast-data sections already loaded by DashboardPage (see            */
+/*  kpiCards.js); nothing new is fetched here.                             */
+/* ---------------------------------------------------------------------- */
 
+import React, { useMemo } from "react";
+import { useSelector } from "react-redux";
+import { Box, GlobalStyles, Typography } from "@mui/material";
+import { alpha, useTheme } from "@mui/material/styles";
+import { GlassPanel, textPrimarySx } from "./Common";
+import DashboardSearchField from "./DashboardSearchField";
+import KpiCardSlider from "./KpiCardSlider";
+import KpiStatCard from "./KpiStatCard";
+import { buildKpiCards } from "./kpiCards";
+import useDashboardSearch, {
+  HIGHLIGHT_ACTIVE,
+  HIGHLIGHT_ALL,
+} from "./useDashboardSearch";
+
+const AUTO_SLIDE_MS = 4000;
+
+const capitalize = (text) =>
+  text ? text.charAt(0).toUpperCase() + text.slice(1).toLowerCase() : "";
+
+/**
+ * First name from the auth user. Tries explicit first-name fields, then the
+ * first word of a full-name style field. Adjust the field list here if your
+ * user object uses different names.
+ */
+function getFirstName(user) {
+  if (!user || typeof user !== "object") return "";
+  const explicit = user.firstName ?? user.first_name ?? user.firstname;
+  const raw =
+    typeof explicit === "string" && explicit.trim()
+      ? explicit
+      : [user.fullName, user.name, user.userName, user.username].find(
+          (v) => typeof v === "string" && v.trim(),
+        ) ?? "";
+  return capitalize(raw.trim().split(/\s+/)[0]);
+}
+
+/**
+ * Props:
+ *  - trendSections: mapped trend-data sections (previous days).
+ *  - forecastSections: mapped forecast-data sections (future days).
+ *  - casaPercent: CASA ratio as a percentage (0–100) or null — data.casaGauge.value.
+ *  - casaBands: { low, high } or null — data.casaGauge.bands (CASA tag text).
+ *  - searchRootRef: ref to the element whose text the search field scans.
+ */
+export default function DashboardOverview({
+  trendSections,
+  forecastSections,
+  casaPercent,
+  casaBands,
+  searchRootRef,
+}) {
+  const theme = useTheme();
+  const user = useSelector((state) => state.auth.user);
+  const firstName = getFirstName(user);
+
+  const search = useDashboardSearch(searchRootRef);
+
+  const cards = useMemo(
+    () =>
+      buildKpiCards({
+        trendSections,
+        forecastSections,
+        casaPercent,
+        casaBands,
+      }),
+    [trendSections, forecastSections, casaPercent, casaBands],
+  );
+
+  return (
+    <GlassPanel sx={{ p: { xs: 2, md: 3 } }}>
+      {/* Search-match colours (CSS Custom Highlight API). */}
+      <GlobalStyles
+        styles={`
+          ::highlight(${HIGHLIGHT_ALL}) {
+            background-color: ${alpha(theme.palette.warning.main, 0.4)};
+            color: inherit;
+          }
+          ::highlight(${HIGHLIGHT_ACTIVE}) {
+            background-color: ${theme.palette.warning.main};
+            color: ${theme.palette.getContrastText(theme.palette.warning.main)};
+          }
+        `}
+      />
+
+      {/* Row 1 — welcome + search */}
+      <Box
+        sx={{
+          display: "flex",
+          flexDirection: { xs: "column", sm: "row" },
+          alignItems: { xs: "flex-start", sm: "center" },
+          justifyContent: "space-between",
+          gap: 2,
+          mb: 2.5,
+        }}
+      >
+        <Typography
+          component="h1"
+          sx={{
+            ...textPrimarySx,
+            fontSize: { xs: 22, md: 28 },
+            fontWeight: 700,
+            lineHeight: 1.2,
+          }}
+        >
+          {firstName ? `Welcome ${firstName}!` : "Welcome!"}
+        </Typography>
+
+        <DashboardSearchField
+          value={search.query}
+          onChange={search.setQuery}
+          isSearching={search.isSearching}
+          total={search.total}
+          activeIndex={search.activeIndex}
+          onNext={search.next}
+          onPrev={search.prev}
+          onClear={search.clear}
+        />
+      </Box>
+
+      {/* Row 2 — KPI cards (auto-slide pauses while a search is active so
+          matches in off-screen cards are not slid away from the user). */}
+      <KpiCardSlider autoSlideMs={search.isSearching ? 0 : AUTO_SLIDE_MS}>
+        {cards.map((card) => (
+          <KpiStatCard
+            key={card.id}
+            label={card.label}
+            value={card.value}
+            valueGroup={card.valueGroup}
+            type={card.type}
+            series={card.series}
+            seriesList={card.seriesList}
+            percent={card.percent}
+            tag={card.tag}
+            gradient={card.gradient}
+          />
+        ))}
+      </KpiCardSlider>
+    </GlassPanel>
+  );
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+/* ---------------------------------------------------------------------- */
+/*  KpiStatCard.jsx                                                        */
+/*  Small gradient stat box: label, headline value, mini chart, bottom tag.*/
+/*  Presentational only — no data fetching, no click behaviour.            */
+/*                                                                         */
+/*  `type` picks the mini chart so the boxes look different:               */
+/*    "area"     filled trend line                                         */
+/*    "bar"      day-wise bars (latest day emphasised)                     */
+/*    "line"     plain trend line                                          */
+/*    "step"     stepped area                                              */
+/*    "progress" single stacked bar showing `percent` out of 100           */
+/*    "forecast" two dashed lines (see `seriesList`)                       */
+/*                                                                         */
+/*  Charts are "zoomed": the Y range hugs the data (with headroom) instead */
+/*  of starting at 0, so small day-to-day changes stay visible. Identical  */
+/*  values on every day still draw a flat chart — that is the real data.   */
+/* ---------------------------------------------------------------------- */
+
+import React, { useMemo } from "react";
+import { Box, Stack, Typography } from "@mui/material";
+import {
+  Area,
+  AreaChart,
+  Bar,
+  BarChart,
+  Cell,
+  Line,
+  LineChart,
+  ResponsiveContainer,
+  XAxis,
+  YAxis,
+} from "recharts";
+import { RADIUS } from "./Common";
+
+const CHART_HEIGHT = 64;
+const CHART_MARGIN = { top: 4, right: 0, left: 0, bottom: 0 };
+const WHITE = "#ffffff";
+const WHITE_SOFT = "rgba(255,255,255,0.55)";
+const WHITE_FILL = "rgba(255,255,255,0.28)";
+
+/**
+ * Y range hugging the data. `below` / `above` are multiples of the data
+ * range added under the minimum / over the maximum. When every value is the
+ * same (range 0) a 5% band of the value is used so the chart stays centred.
+ */
+function zoomDomain(values, below, above) {
+  const min = Math.min(...values);
+  const max = Math.max(...values);
+  const unit = max - min || Math.abs(max) * 0.05 || 1;
+  return [min - unit * below, max + unit * above];
+}
+
+function toPoints(series) {
+  return (series ?? []).map((value, index) => ({ index, value }));
+}
+
+function ProgressChart({ percent }) {
+  if (!Number.isFinite(percent)) return null;
+  const used = Math.min(Math.max(percent, 0), 100);
+  return (
+    <ResponsiveContainer width="100%" height={CHART_HEIGHT}>
+      <BarChart
+        layout="vertical"
+        data={[{ name: "ratio", used, rest: 100 - used }]}
+        margin={{ top: 0, right: 0, left: 0, bottom: 0 }}
+      >
+        <XAxis type="number" domain={[0, 100]} hide />
+        <YAxis type="category" dataKey="name" hide />
+        <Bar
+          dataKey="used"
+          stackId="ratio"
+          fill={WHITE}
+          barSize={16}
+          radius={[8, 0, 0, 8]}
+          isAnimationActive={false}
+        />
+        <Bar
+          dataKey="rest"
+          stackId="ratio"
+          fill={WHITE_FILL}
+          barSize={16}
+          radius={[0, 8, 8, 0]}
+          isAnimationActive={false}
+        />
+      </BarChart>
+    </ResponsiveContainer>
+  );
+}
+
+function ForecastChart({ seriesList }) {
+  const data = useMemo(() => {
+    const [first = [], second = []] = seriesList ?? [];
+    const length = Math.max(first.length, second.length);
+    return Array.from({ length }, (_, index) => ({
+      index,
+      first: first[index],
+      second: second[index],
+    }));
+  }, [seriesList]);
+
+  if (data.length < 2) return <Box sx={{ height: CHART_HEIGHT }} />;
+
+  const all = data.flatMap((d) => [d.first, d.second]).filter(Number.isFinite);
+  const domain = zoomDomain(all, 0.5, 0.5);
+
+  return (
+    <ResponsiveContainer width="100%" height={CHART_HEIGHT}>
+      <LineChart data={data} margin={CHART_MARGIN}>
+        <XAxis dataKey="index" hide />
+        <YAxis domain={domain} hide />
+        <Line
+          type="monotone"
+          dataKey="first"
+          stroke={WHITE}
+          strokeWidth={2.5}
+          strokeDasharray="5 4"
+          dot={false}
+          activeDot={false}
+          isAnimationActive={false}
+        />
+        <Line
+          type="monotone"
+          dataKey="second"
+          stroke={WHITE_SOFT}
+          strokeWidth={2.5}
+          strokeDasharray="5 4"
+          dot={false}
+          activeDot={false}
+          isAnimationActive={false}
+        />
+      </LineChart>
+    </ResponsiveContainer>
+  );
+}
+
+function TrendChart({ type, series }) {
+  const data = useMemo(() => toPoints(series), [series]);
+
+  // Not enough points to draw a trend — keep the card height stable.
+  if (data.length < 2) return <Box sx={{ height: CHART_HEIGHT }} />;
+
+  const values = data.map((d) => d.value);
+
+  return (
+    <ResponsiveContainer width="100%" height={CHART_HEIGHT}>
+      {type === "bar" ? (
+        <BarChart data={data} margin={CHART_MARGIN}>
+          <XAxis dataKey="index" hide />
+          <YAxis domain={zoomDomain(values, 1, 0.15)} hide />
+          <Bar dataKey="value" radius={[3, 3, 0, 0]} isAnimationActive={false}>
+            {data.map((point) => (
+              <Cell
+                key={point.index}
+                fill={point.index === data.length - 1 ? WHITE : WHITE_SOFT}
+              />
+            ))}
+          </Bar>
+        </BarChart>
+      ) : type === "line" ? (
+        <LineChart data={data} margin={CHART_MARGIN}>
+          <XAxis dataKey="index" hide />
+          <YAxis domain={zoomDomain(values, 0.4, 0.4)} hide />
+          <Line
+            type="monotone"
+            dataKey="value"
+            stroke={WHITE}
+            strokeWidth={2.5}
+            dot={false}
+            activeDot={false}
+            isAnimationActive={false}
+          />
+        </LineChart>
+      ) : (
+        <AreaChart data={data} margin={CHART_MARGIN}>
+          <XAxis dataKey="index" hide />
+          <YAxis domain={zoomDomain(values, 1.2, 0.3)} hide />
+          <Area
+            type={type === "step" ? "stepAfter" : "monotone"}
+            dataKey="value"
+            stroke={WHITE}
+            strokeWidth={2}
+            fill={WHITE_FILL}
+            dot={false}
+            activeDot={false}
+            isAnimationActive={false}
+          />
+        </AreaChart>
+      )}
+    </ResponsiveContainer>
+  );
+}
+
+function MiniChart({ type, series, seriesList, percent }) {
+  if (type === "progress") return <ProgressChart percent={percent} />;
+  if (type === "forecast") return <ForecastChart seriesList={seriesList} />;
+  return <TrendChart type={type} series={series} />;
+}
+
+/**
+ * Props:
+ *  - label: box title (e.g. "Demand Deposits").
+ *  - value: already-formatted headline string (e.g. "₹168").
+ *  - valueGroup: optional [{ caption, value }] shown side by side instead of
+ *    `value` (used by the forecast card).
+ *  - type: "area" | "bar" | "line" | "step" | "progress" | "forecast".
+ *  - series: number[] oldest → latest (every type except progress/forecast).
+ *  - seriesList: number[][] — two series for "forecast".
+ *  - percent: number (0–100) — used by "progress".
+ *  - tag: short text pill at the bottom (hidden when empty).
+ *  - gradient: [startColor, endColor] for the card background.
+ */
+export default function KpiStatCard({
+  label,
+  value,
+  valueGroup,
+  type,
+  series,
+  seriesList,
+  percent,
+  tag,
+  gradient,
+}) {
+  return (
+    <Box
+      sx={{
+        display: "flex",
+        flexDirection: "column",
+        justifyContent: "space-between",
+        height: "100%",
+        minWidth: 0,
+        minHeight: 176,
+        p: 2,
+        borderRadius: RADIUS.md,
+        color: WHITE,
+        background: `linear-gradient(135deg, ${gradient[0]}, ${gradient[1]})`,
+        boxShadow: `0 8px 20px ${gradient[1]}33`,
+      }}
+    >
+      <Box sx={{ minHeight: 56 }}>
+        <Typography
+          sx={{ fontSize: 13, fontWeight: 600, opacity: 0.92 }}
+          noWrap
+        >
+          {label}
+        </Typography>
+
+        {valueGroup ? (
+          <Stack direction="row" spacing={2} sx={{ mt: 0.5 }}>
+            {valueGroup.map((item) => (
+              <Box key={item.caption} sx={{ minWidth: 0 }}>
+                <Typography
+                  sx={{ fontSize: 11, lineHeight: 1.2, opacity: 0.85 }}
+                  noWrap
+                >
+                  {item.caption}
+                </Typography>
+                <Typography
+                  sx={{ fontSize: 17, fontWeight: 700, lineHeight: 1.3 }}
+                  noWrap
+                >
+                  {item.value}
+                </Typography>
+              </Box>
+            ))}
+          </Stack>
+        ) : (
+          <Typography
+            sx={{ fontSize: 22, fontWeight: 700, lineHeight: 1.3, mt: 0.5 }}
+            noWrap
+          >
+            {value}
+          </Typography>
+        )}
+      </Box>
+
+      <Box sx={{ mt: 0.5 }}>
+        <MiniChart
+          type={type}
+          series={series}
+          seriesList={seriesList}
+          percent={percent}
+        />
+      </Box>
+
+      {/* Fixed-height slot so cards stay aligned when a tag is missing. */}
+      <Box sx={{ minHeight: 26, mt: 1 }}>
+        {tag && (
+          <Typography
+            component="span"
+            noWrap
+            sx={{
+              display: "inline-block",
+              maxWidth: "100%",
+              px: 1.25,
+              py: 0.4,
+              borderRadius: 999,
+              bgcolor: "rgba(255,255,255,0.2)",
+              fontSize: 12,
+              fontWeight: 600,
+              lineHeight: 1.3,
+            }}
+          >
+            {tag}
+          </Typography>
+        )}
+      </Box>
+    </Box>
+  );
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+/* ---------------------------------------------------------------------- */
+/*  KpiCardSlider.jsx                                                      */
+/*  Horizontal card slider: scroll-snap track + arrow buttons + auto-slide.*/
+/*                                                                         */
+/*  - Cards visible: 2 (phone), 3 (tablet), 5 (desktop). With 6 cards the  */
+/*    sixth sits off-screen until the slider moves.                        */
+/*  - Auto-slide moves one card every `autoSlideMs`, wraps back to the     */
+/*    start at the end, and pauses on hover / focus / touch, when the tab  */
+/*    is hidden, or when the user prefers reduced motion.                  */
+/*  - Arrows hide at either end; swipe / trackpad scrolling also works.    */
+/*  Children are the cards; each one is wrapped to get its width + snap.   */
+/* ---------------------------------------------------------------------- */
+
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import { Box, IconButton } from "@mui/material";
+import ChevronLeftRoundedIcon from "@mui/icons-material/ChevronLeftRounded";
+import ChevronRightRoundedIcon from "@mui/icons-material/ChevronRightRounded";
+
+const GAP = "16px";
+const CARD_BASIS = {
+  xs: `calc((100% - ${GAP}) / 2)`,
+  md: `calc((100% - 2 * ${GAP}) / 3)`,
+  lg: `calc((100% - 4 * ${GAP}) / 5)`,
+};
+
+const prefersReducedMotion = () =>
+  typeof window !== "undefined" &&
+  window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+
+function ArrowButton({ direction, visible, onClick }) {
+  const isPrev = direction === "prev";
+  return (
+    <IconButton
+      size="small"
+      aria-label={isPrev ? "Previous cards" : "Next cards"}
+      onClick={onClick}
+      tabIndex={visible ? 0 : -1}
+      sx={{
+        position: "absolute",
+        top: "50%",
+        [isPrev ? "left" : "right"]: -10,
+        transform: "translateY(-50%)",
+        zIndex: 2,
+        bgcolor: "background.paper",
+        color: "text.primary",
+        boxShadow: 3,
+        opacity: visible ? 1 : 0,
+        pointerEvents: visible ? "auto" : "none",
+        transition: "opacity 0.2s ease",
+        "&:hover": { bgcolor: "background.paper", filter: "brightness(0.96)" },
+      }}
+    >
+      {isPrev ? <ChevronLeftRoundedIcon /> : <ChevronRightRoundedIcon />}
+    </IconButton>
+  );
+}
+
+/**
+ * Props:
+ *  - children: the cards.
+ *  - autoSlideMs: interval between automatic slides; 0 turns auto-slide off.
+ */
+export default function KpiCardSlider({ children, autoSlideMs = 4000 }) {
+  const trackRef = useRef(null);
+  const pausedRef = useRef(false);
+  const [canPrev, setCanPrev] = useState(false);
+  const [canNext, setCanNext] = useState(false);
+
+  const cards = React.Children.toArray(children);
+
+  const updateEdges = useCallback(() => {
+    const el = trackRef.current;
+    if (!el) return;
+    const maxScroll = el.scrollWidth - el.clientWidth;
+    setCanPrev(el.scrollLeft > 1);
+    setCanNext(el.scrollLeft < maxScroll - 1);
+  }, []);
+
+  const scrollByCard = useCallback((direction) => {
+    const el = trackRef.current;
+    const firstCard = el?.firstElementChild;
+    if (!firstCard) return;
+    const gap = parseFloat(getComputedStyle(el).columnGap) || 0;
+    el.scrollBy({
+      left: direction * (firstCard.getBoundingClientRect().width + gap),
+      behavior: prefersReducedMotion() ? "auto" : "smooth",
+    });
+  }, []);
+
+  // Keep arrow visibility correct on resize and when the card count changes.
+  useEffect(() => {
+    const el = trackRef.current;
+    if (!el) return undefined;
+    updateEdges();
+    if (typeof ResizeObserver === "undefined") return undefined;
+    const observer = new ResizeObserver(updateEdges);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [updateEdges, cards.length]);
+
+  // Auto-slide.
+  useEffect(() => {
+    if (!autoSlideMs || prefersReducedMotion()) return undefined;
+
+    const timer = window.setInterval(() => {
+      const el = trackRef.current;
+      if (!el || pausedRef.current || document.hidden) return;
+
+      const maxScroll = el.scrollWidth - el.clientWidth;
+      if (maxScroll <= 1) return; // everything already fits
+      if (el.scrollLeft >= maxScroll - 1) {
+        el.scrollTo({ left: 0, behavior: "smooth" });
+      } else {
+        scrollByCard(1);
+      }
+    }, autoSlideMs);
+
+    return () => window.clearInterval(timer);
+  }, [autoSlideMs, scrollByCard]);
+
+  const pause = () => {
+    pausedRef.current = true;
+  };
+  const resume = () => {
+    pausedRef.current = false;
+  };
+
+  return (
+    <Box
+      sx={{ position: "relative" }}
+      onPointerEnter={pause}
+      onPointerLeave={resume}
+      onFocus={pause}
+      onBlur={resume}
+    >
+      <ArrowButton
+        direction="prev"
+        visible={canPrev}
+        onClick={() => scrollByCard(-1)}
+      />
+
+      <Box
+        ref={trackRef}
+        onScroll={updateEdges}
+        sx={{
+          display: "flex",
+          columnGap: GAP,
+          overflowX: "auto",
+          scrollSnapType: "x mandatory",
+          // Room for the cards' shadows, which overflow-x would otherwise clip.
+          py: 1,
+          my: -1,
+          scrollbarWidth: "none",
+          "&::-webkit-scrollbar": { display: "none" },
+        }}
+      >
+        {cards.map((card) => (
+          <Box
+            key={card.key}
+            sx={{
+              flexGrow: 0,
+              flexShrink: 0,
+              flexBasis: CARD_BASIS,
+              minWidth: 0,
+              scrollSnapAlign: "start",
+            }}
+          >
+            {card}
+          </Box>
+        ))}
+      </Box>
+
+      <ArrowButton
+        direction="next"
+        visible={canNext}
+        onClick={() => scrollByCard(1)}
+      />
+    </Box>
+  );
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+/* ---------------------------------------------------------------------- */
+/*  kpiCards.js                                                            */
+/*  Pure logic that turns the trend-data / forecast-data sections (and the */
+/*  CASA gauge value) into the card configs DashboardOverview renders.     */
+/*  Nothing here is static: every value, tag and chart series is derived   */
+/*  from the API data, so cards and tags change when the data changes.     */
+/*                                                                         */
+/*  Card order: Total Deposits, Demand, Time, Loans, CASA, Forecast.       */
+/* ---------------------------------------------------------------------- */
+
+import { formatDateLabel } from "./Utils";
+
+const TOTAL_KEYS = ["totalDeposits", "totaldeposittrend"];
+const DEMAND_KEYS = ["demandDeposits"];
+const TIME_KEYS = ["timeDeposits"];
+const LOAN_KEYS = ["loans", "loansBreakdown"];
+const CASA_KEYS = ["casaRatioTrends"];
+
+const amountFormatter = new Intl.NumberFormat("en-IN", {
+  style: "currency",
+  currency: "INR",
+  notation: "compact",
+  maximumFractionDigits: 2,
+});
+
+const formatAmountCompact = (value) =>
+  Number.isFinite(value) ? amountFormatter.format(value) : "—";
+
+/** 41.43 -> "41.4%", 86 -> "86%" (no trailing ".0"). */
+const formatPercent = (value) => `${Number(value.toFixed(1))}%`;
+
+const latestOf = (series) => (series.length ? series[series.length - 1] : null);
+
+function findSection(sections, keys) {
+  for (const key of keys) {
+    const found = sections?.find((s) => s.key === key);
+    if (found) return found;
+  }
+  return undefined;
+}
+
+/** Day-wise totals, oldest -> latest (row.total is set by trendApi.js). */
+function totalsOf(section) {
+  return (section?.data ?? [])
+    .map((row) => row.total)
+    .filter((total) => Number.isFinite(total));
+}
+
+/** Total deposits per day: the API's totalDeposits section, or — if it is
+ * missing — Demand + Time added day by day. */
+function depositTotals(sections) {
+  const total = totalsOf(findSection(sections, TOTAL_KEYS));
+  if (total.length) return total;
+
+  const demand = totalsOf(findSection(sections, DEMAND_KEYS));
+  const time = totalsOf(findSection(sections, TIME_KEYS));
+  const length = Math.min(demand.length, time.length);
+  return Array.from({ length }, (_, i) => demand[i] + time[i]);
+}
+
+/** Latest date found in any section, as "18-Apr". Null if there is none. */
+function latestDateLabel(sections) {
+  const candidates = [TOTAL_KEYS, DEMAND_KEYS, TIME_KEYS, LOAN_KEYS];
+  for (const keys of candidates) {
+    const rows = findSection(sections, keys)?.data;
+    const last = rows?.length ? rows[rows.length - 1] : null;
+    if (last?.date) return formatDateLabel(last.date);
+  }
+  return null;
+}
+
+/** "41.4%" when both numbers are usable, else null (tag is then hidden). */
+function shareTag(part, whole, suffix) {
+  if (!Number.isFinite(part) || !Number.isFinite(whole) || whole <= 0) {
+    return null;
+  }
+  return `${formatPercent((part / whole) * 100)} ${suffix}`;
+}
+
+/** Which CASA band the value falls in, e.g. "Below 30%". */
+function casaBandTag(percent, bands) {
+  if (!Number.isFinite(percent) || !bands) return null;
+  const { low, high } = bands;
+  if (!Number.isFinite(low) || !Number.isFinite(high)) return null;
+  if (percent < low) return `Below ${low}%`;
+  if (percent > high) return `Above ${high}%`;
+  return `${low}% – ${high}%`;
+}
+
+/**
+ * @param trendSections     sections from trend-data (previous days)
+ * @param forecastSections  sections from forecast-data (future days)
+ * @param casaPercent       CASA ratio as 0–100, or null (data.casaGauge.value)
+ * @param casaBands         { low, high } or null (data.casaGauge.bands)
+ * @returns card configs: { id, label, type, gradient, tag, value?,
+ *          valueGroup?, series?, seriesList?, percent? }
+ */
+export function buildKpiCards({
+  trendSections,
+  forecastSections,
+  casaPercent,
+  casaBands,
+}) {
+  const depositSeries = depositTotals(trendSections);
+  const demandSeries = totalsOf(findSection(trendSections, DEMAND_KEYS));
+  const timeSeries = totalsOf(findSection(trendSections, TIME_KEYS));
+  const loanSeries = totalsOf(findSection(trendSections, LOAN_KEYS));
+  const casaSeries = totalsOf(findSection(trendSections, CASA_KEYS));
+
+  const totalNow = latestOf(depositSeries);
+  const demandNow = latestOf(demandSeries);
+  const timeNow = latestOf(timeSeries);
+  const loansNow = latestOf(loanSeries);
+
+  const casaValue = Number.isFinite(casaPercent)
+    ? casaPercent
+    : latestOf(casaSeries);
+
+  const asOn = latestDateLabel(trendSections);
+
+  const depositForecast = depositTotals(forecastSections);
+  const loanForecast = totalsOf(findSection(forecastSections, LOAN_KEYS));
+  const forecastEnd = latestDateLabel(forecastSections);
+
+  return [
+    {
+      id: "total-deposits",
+      label: "Total Deposits",
+      type: "area",
+      gradient: ["#e5489b", "#b3206c"],
+      value: formatAmountCompact(totalNow),
+      series: depositSeries,
+      tag: asOn ? `As on ${asOn}` : null,
+    },
+    {
+      id: "demand-deposits",
+      label: "Demand Deposits",
+      type: "bar",
+      gradient: ["#7b4dea", "#5a2fd6"],
+      value: formatAmountCompact(demandNow),
+      series: demandSeries,
+      tag: shareTag(demandNow, totalNow, "of total"),
+    },
+    {
+      id: "time-deposits",
+      label: "Time Deposits",
+      type: "line",
+      gradient: ["#3b82f6", "#1d4ed8"],
+      value: formatAmountCompact(timeNow),
+      series: timeSeries,
+      tag: shareTag(timeNow, totalNow, "of total"),
+    },
+    {
+      id: "loans",
+      label: "Loans",
+      type: "step",
+      gradient: ["#1fb68c", "#0b7a63"],
+      value: formatAmountCompact(loansNow),
+      series: loanSeries,
+      tag: shareTag(loansNow, totalNow, "of deposits"),
+    },
+    {
+      id: "casa-ratio",
+      label: "CASA Ratio",
+      type: "progress",
+      gradient: ["#ff9a3d", "#f26b0c"],
+      value: Number.isFinite(casaValue) ? formatPercent(casaValue) : "—",
+      percent: casaValue,
+      tag: casaBandTag(casaValue, casaBands),
+    },
+    {
+      id: "forecast",
+      label: "Forecast",
+      type: "forecast",
+      gradient: ["#22b8cf", "#0e7490"],
+      // Value on the last forecast day.
+      valueGroup: [
+        { caption: "Deposits", value: formatAmountCompact(latestOf(depositForecast)) },
+        { caption: "Loans", value: formatAmountCompact(latestOf(loanForecast)) },
+      ],
+      seriesList: [depositForecast, loanForecast],
+      tag: forecastEnd ? `By ${forecastEnd}` : null,
+    },
+  ];
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<DashboardOverview
+  trendSections={trendSections}
+  forecastSections={forecastSections}
+  casaPercent={data.casaGauge?.value}
+  casaBands={data.casaGauge?.bands}
+  searchRootRef={searchRootRef}
+/>
