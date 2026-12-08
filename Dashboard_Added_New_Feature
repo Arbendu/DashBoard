@@ -1,1 +1,323 @@
+/* ---------------------------------------------------------------------- */
+/*  KpiStatCard.jsx                                                        */
+/*  Small gradient stat box: label, value + tag row, mini chart.*/
+/*  Presentational only — no data fetching, no click behaviour.            */
+/*                                                                         */
+/*  `type` picks the mini chart so the boxes look different:               */
+/*    "area"     filled trend line                                         */
+/*    "bar"      day-wise bars (latest day emphasised)                     */
+/*    "line"     plain trend line                                          */
+/*    "step"     stepped area                                              */
+/*    "progress" single stacked bar showing `percent` out of 100           */
+/*    "forecast" two dashed lines (see `seriesList`)                       */
+/*                                                                         */
+/*  Charts are "zoomed": the Y range hugs the data (with headroom) instead */
+/*  of starting at 0, so small day-to-day changes stay visible. Identical  */
+/*  values on every day still draw a flat chart — that is the real data.   */
+/* ---------------------------------------------------------------------- */
+
+import React, { useMemo } from "react";
+import { Box, Stack, Typography } from "@mui/material";
+import {
+  Area,
+  AreaChart,
+  Bar,
+  BarChart,
+  Cell,
+  Line,
+  LineChart,
+  ResponsiveContainer,
+  XAxis,
+  YAxis,
+} from "recharts";
+import { RADIUS } from "./Common";
+
+const CHART_HEIGHT = 64;
+const CHART_MARGIN = { top: 4, right: 0, left: 0, bottom: 0 };
+const WHITE = "#ffffff";
+const WHITE_SOFT = "rgba(255,255,255,0.55)";
+const WHITE_FILL = "rgba(255,255,255,0.28)";
+
+/**
+ * Y range hugging the data. `below` / `above` are multiples of the data
+ * range added under the minimum / over the maximum. When every value is the
+ * same (range 0) a 5% band of the value is used so the chart stays centred.
+ */
+function zoomDomain(values, below, above) {
+  const min = Math.min(...values);
+  const max = Math.max(...values);
+  const unit = max - min || Math.abs(max) * 0.05 || 1;
+  return [min - unit * below, max + unit * above];
+}
+
+function toPoints(series) {
+  return (series ?? []).map((value, index) => ({ index, value }));
+}
+
+function ProgressChart({ percent }) {
+  if (!Number.isFinite(percent)) return null;
+  const used = Math.min(Math.max(percent, 0), 100);
+  return (
+    <ResponsiveContainer width="100%" height={CHART_HEIGHT}>
+      <BarChart
+        layout="vertical"
+        data={[{ name: "ratio", used, rest: 100 - used }]}
+        margin={{ top: 0, right: 0, left: 0, bottom: 0 }}
+      >
+        <XAxis type="number" domain={[0, 100]} hide />
+        <YAxis type="category" dataKey="name" hide />
+        <Bar
+          dataKey="used"
+          stackId="ratio"
+          fill={WHITE}
+          barSize={16}
+          radius={[8, 0, 0, 8]}
+          isAnimationActive={false}
+        />
+        <Bar
+          dataKey="rest"
+          stackId="ratio"
+          fill={WHITE_FILL}
+          barSize={16}
+          radius={[0, 8, 8, 0]}
+          isAnimationActive={false}
+        />
+      </BarChart>
+    </ResponsiveContainer>
+  );
+}
+
+function ForecastChart({ seriesList }) {
+  const data = useMemo(() => {
+    const [first = [], second = []] = seriesList ?? [];
+    const length = Math.max(first.length, second.length);
+    return Array.from({ length }, (_, index) => ({
+      index,
+      first: first[index],
+      second: second[index],
+    }));
+  }, [seriesList]);
+
+  if (data.length < 2) return <Box sx={{ height: CHART_HEIGHT }} />;
+
+  const all = data.flatMap((d) => [d.first, d.second]).filter(Number.isFinite);
+  const domain = zoomDomain(all, 0.5, 0.5);
+
+  return (
+    <ResponsiveContainer width="100%" height={CHART_HEIGHT}>
+      <LineChart data={data} margin={CHART_MARGIN}>
+        <XAxis dataKey="index" hide />
+        <YAxis domain={domain} hide />
+        <Line
+          type="monotone"
+          dataKey="first"
+          stroke={WHITE}
+          strokeWidth={2.5}
+          strokeDasharray="5 4"
+          dot={false}
+          activeDot={false}
+          isAnimationActive={false}
+        />
+        <Line
+          type="monotone"
+          dataKey="second"
+          stroke={WHITE_SOFT}
+          strokeWidth={2.5}
+          strokeDasharray="5 4"
+          dot={false}
+          activeDot={false}
+          isAnimationActive={false}
+        />
+      </LineChart>
+    </ResponsiveContainer>
+  );
+}
+
+function TrendChart({ type, series }) {
+  const data = useMemo(() => toPoints(series), [series]);
+
+  // Not enough points to draw a trend — keep the card height stable.
+  if (data.length < 2) return <Box sx={{ height: CHART_HEIGHT }} />;
+
+  const values = data.map((d) => d.value);
+
+  return (
+    <ResponsiveContainer width="100%" height={CHART_HEIGHT}>
+      {type === "bar" ? (
+        <BarChart data={data} margin={CHART_MARGIN}>
+          <XAxis dataKey="index" hide />
+          <YAxis domain={zoomDomain(values, 1, 0.15)} hide />
+          <Bar dataKey="value" radius={[3, 3, 0, 0]} isAnimationActive={false}>
+            {data.map((point) => (
+              <Cell
+                key={point.index}
+                fill={point.index === data.length - 1 ? WHITE : WHITE_SOFT}
+              />
+            ))}
+          </Bar>
+        </BarChart>
+      ) : type === "line" ? (
+        <LineChart data={data} margin={CHART_MARGIN}>
+          <XAxis dataKey="index" hide />
+          <YAxis domain={zoomDomain(values, 0.4, 0.4)} hide />
+          <Line
+            type="monotone"
+            dataKey="value"
+            stroke={WHITE}
+            strokeWidth={2.5}
+            dot={false}
+            activeDot={false}
+            isAnimationActive={false}
+          />
+        </LineChart>
+      ) : (
+        <AreaChart data={data} margin={CHART_MARGIN}>
+          <XAxis dataKey="index" hide />
+          <YAxis domain={zoomDomain(values, 1.2, 0.3)} hide />
+          <Area
+            type={type === "step" ? "stepAfter" : "monotone"}
+            dataKey="value"
+            stroke={WHITE}
+            strokeWidth={2}
+            fill={WHITE_FILL}
+            dot={false}
+            activeDot={false}
+            isAnimationActive={false}
+          />
+        </AreaChart>
+      )}
+    </ResponsiveContainer>
+  );
+}
+
+function MiniChart({ type, series, seriesList, percent }) {
+  if (type === "progress") return <ProgressChart percent={percent} />;
+  if (type === "forecast") return <ForecastChart seriesList={seriesList} />;
+  return <TrendChart type={type} series={series} />;
+}
+
+/**
+ * Props:
+ *  - label: box title (e.g. "Demand Deposits").
+ *  - value: already-formatted headline string (e.g. "₹168").
+ *  - valueGroup: optional [{ caption, value }] shown side by side instead of
+ *    `value` (used by the forecast card).
+ *  - type: "area" | "bar" | "line" | "step" | "progress" | "forecast".
+ *  - series: number[] oldest → latest (every type except progress/forecast).
+ *  - seriesList: number[][] — two series for "forecast".
+ *  - percent: number (0–100) — used by "progress".
+ *  - tag: short text pill on the right of the value (hidden when empty).
+ *  - gradient: [startColor, endColor] for the card background.
+ */
+export default function KpiStatCard({
+  label,
+  value,
+  valueGroup,
+  type,
+  series,
+  seriesList,
+  percent,
+  tag,
+  gradient,
+}) {
+  return (
+    <Box
+      sx={{
+        display: "flex",
+        flexDirection: "column",
+        justifyContent: "space-between",
+        height: "100%",
+        minWidth: 0,
+        minHeight: 168,
+        p: 2,
+        borderRadius: RADIUS.md,
+        color: WHITE,
+        background: `linear-gradient(135deg, ${gradient[0]}, ${gradient[1]})`,
+        boxShadow: `0 8px 20px ${gradient[1]}33`,
+      }}
+    >
+      <Box>
+        <Typography
+          sx={{ fontSize: 13, fontWeight: 600, opacity: 0.92 }}
+          noWrap
+        >
+          {label}
+        </Typography>
+
+        {/* Value on the left, tag on the right. If the card is too narrow for
+            both, the tag drops to its own right-aligned line instead of being
+            cut off. */}
+        <Box
+          sx={{
+            display: "flex",
+            flexWrap: "wrap",
+            alignItems: "center",
+            justifyContent: "space-between",
+            columnGap: 1,
+            rowGap: 0.75,
+            minHeight: 36,
+            mt: 0.5,
+          }}
+        >
+          {valueGroup ? (
+            <Stack direction="row" spacing={2}>
+              {valueGroup.map((item) => (
+                <Box key={item.caption} sx={{ minWidth: 0 }}>
+                  <Typography
+                    sx={{ fontSize: 11, lineHeight: 1.2, opacity: 0.85 }}
+                    noWrap
+                  >
+                    {item.caption}
+                  </Typography>
+                  <Typography
+                    sx={{ fontSize: 17, fontWeight: 700, lineHeight: 1.3 }}
+                    noWrap
+                  >
+                    {item.value}
+                  </Typography>
+                </Box>
+              ))}
+            </Stack>
+          ) : (
+            <Typography
+              sx={{ fontSize: 22, fontWeight: 700, lineHeight: 1.3 }}
+              noWrap
+            >
+              {value}
+            </Typography>
+          )}
+
+          {tag && (
+            <Typography
+              component="span"
+              noWrap
+              sx={{
+                ml: "auto",
+                maxWidth: "100%",
+                px: 1.25,
+                py: 0.4,
+                borderRadius: 999,
+                bgcolor: "rgba(255,255,255,0.2)",
+                fontSize: 12,
+                fontWeight: 600,
+                lineHeight: 1.3,
+              }}
+            >
+              {tag}
+            </Typography>
+          )}
+        </Box>
+      </Box>
+
+      <Box sx={{ mt: 1 }}>
+        <MiniChart
+          type={type}
+          series={series}
+          seriesList={seriesList}
+          percent={percent}
+        />
+      </Box>
+    </Box>
+  );
+}
 
