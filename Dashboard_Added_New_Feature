@@ -1005,7 +1005,7 @@ import AccountBalanceWalletRoundedIcon from "@mui/icons-material/AccountBalanceW
 import DescriptionRoundedIcon from "@mui/icons-material/DescriptionRounded";
 import TrendingUpRoundedIcon from "@mui/icons-material/TrendingUpRounded";
 import ShowChartRoundedIcon from "@mui/icons-material/ShowChartRounded";
-import { textPrimarySx, textSecondarySx } from "./Common";
+import { DashboardScrollbarStyles, textPrimarySx, textSecondarySx } from "./Common";
 import HeatTree from "./HeatTree";
 import Gauge from "./Gauge";
 import DateWiseBarPanel from "./DateWiseBarPanel";
@@ -1124,6 +1124,7 @@ export default function DepositsLoansDashboard({
         minHeight: "90vh",
       }}
     >
+      <DashboardScrollbarStyles />
       {/* <DashboardHeader config={data.header} /> */}
 
       <DashboardOverview
