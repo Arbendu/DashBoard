@@ -1,1 +1,1275 @@
+/* ---------------------------------------------------------------------- */
+/*  DashboardSearchField.jsx                                               */
+/*  Glass search box for the dashboard header. After 2+ letters it lists   */
+/*  matching dashboard ELEMENTS (Deposits, Loans, CASA Ratio …), each with */
+/*  its subheader so same-named elements can be told apart. Picking one   */
+/*  calls onSelect(item).                                                  */
+/*                                                                         */
+/*  Built on MUI Autocomplete, so keyboard + screen-reader support (arrow  */
+/*  keys, Enter, Esc, combobox roles) comes for free.                      */
+/* ---------------------------------------------------------------------- */
+
+import React, { useState } from "react";
+import {
+  Autocomplete,
+  Box,
+  IconButton,
+  InputBase,
+  Paper,
+  Typography,
+} from "@mui/material";
+import { alpha, useTheme } from "@mui/material/styles";
+import SearchRoundedIcon from "@mui/icons-material/SearchRounded";
+import CloseRoundedIcon from "@mui/icons-material/CloseRounded";
+import { glass } from "../../theme/themePrimitives"; // adjust path to match your project structure
+import { RADIUS, textSecondarySx } from "./Common";
+import { MIN_SEARCH_LENGTH, rankSearchItems } from "./dashboardSearch";
+
+/** Dropdown surface — same glass recipe as the dashboard's other menus. */
+const GlassDropdownPaper = React.forwardRef(function GlassDropdownPaper(
+  props,
+  ref,
+) {
+  const theme = useTheme();
+  return (
+    <Paper
+      {...props}
+      ref={ref}
+      elevation={0}
+      sx={{
+        mt: 0.75,
+        borderRadius: RADIUS.md,
+        overflow: "hidden",
+        background: glass.panel(0.5),
+        backdropFilter: "blur(12px)",
+        border: `1px solid ${glass.border}`,
+        boxShadow: theme.shadows[8],
+        "& .MuiAutocomplete-listbox": { py: 0.5 },
+        "& .MuiAutocomplete-option": { px: 1.75, py: 1 },
+        "& .MuiAutocomplete-noOptions": { fontSize: 13 },
+      }}
+    />
+  );
+});
+
+/** Title text with the typed letters picked out in the primary colour. */
+function MatchedText({ text, term }) {
+  const index = term ? text.toLowerCase().indexOf(term.toLowerCase()) : -1;
+  if (index < 0) return text;
+  return (
+    <>
+      {text.slice(0, index)}
+      <Box component="span" sx={{ color: "primary.main" }}>
+        {text.slice(index, index + term.length)}
+      </Box>
+      {text.slice(index + term.length)}
+    </>
+  );
+}
+
+/**
+ * Props:
+ *  - items: { id, title, subtitle, kind }[] — every searchable element.
+ *  - onSelect(item): called when the user picks an element.
+ */
+export default function DashboardSearchField({ items, onSelect }) {
+  const theme = useTheme();
+  const [inputValue, setInputValue] = useState("");
+  const [open, setOpen] = useState(false);
+
+  const isSearching = inputValue.trim().length >= MIN_SEARCH_LENGTH;
+
+  const handleChange = (_event, item) => {
+    if (!item) return;
+    onSelect(item);
+    setInputValue(""); // leave a clean field behind
+  };
+
+  return (
+    <Autocomplete
+      options={items}
+      value={null}
+      inputValue={inputValue}
+      onInputChange={(_event, next) => setInputValue(next)}
+      onChange={handleChange}
+      // Only open once the query is long enough.
+      open={open && isSearching}
+      onOpen={() => setOpen(true)}
+      onClose={() => setOpen(false)}
+      filterOptions={(options, state) =>
+        rankSearchItems(options, state.inputValue)
+      }
+      getOptionLabel={(option) => option.title}
+      isOptionEqualToValue={(a, b) => a.id === b.id}
+      noOptionsText="No matching elements"
+      autoHighlight
+      clearOnEscape
+      blurOnSelect
+      forcePopupIcon={false}
+      PaperComponent={GlassDropdownPaper}
+      sx={{ width: { xs: "100%", sm: 360 } }}
+      renderOption={(props, option, { inputValue: typed }) => {
+        // `key` must not be spread into JSX.
+        const { key, ...optionProps } = props;
+        return (
+          <li key={option.id} {...optionProps}>
+            <Box sx={{ minWidth: 0, flex: 1 }}>
+              <Typography sx={{ fontSize: 14, fontWeight: 600 }} noWrap>
+                <MatchedText text={option.title} term={typed.trim()} />
+              </Typography>
+              {option.subtitle && (
+                <Typography sx={{ ...textSecondarySx, fontSize: 12 }}>
+                  {option.subtitle}
+                </Typography>
+              )}
+            </Box>
+            {option.kind && (
+              <Typography
+                sx={{
+                  ...textSecondarySx,
+                  fontSize: 11,
+                  fontWeight: 600,
+                  ml: 1.5,
+                  flexShrink: 0,
+                }}
+              >
+                {option.kind}
+              </Typography>
+            )}
+          </li>
+        );
+      }}
+      renderInput={(params) => (
+        <Box
+          ref={params.InputProps.ref}
+          sx={{
+            display: "flex",
+            alignItems: "center",
+            gap: 1,
+            height: 44,
+            px: 1.5,
+            borderRadius: 999,
+            // Same glass recipe as GlassPanel (Common.jsx).
+            background: glass.panel(0.25),
+            backdropFilter: "blur(5px)",
+            boxShadow: theme.shadows[4],
+            transition: "box-shadow 0.2s ease",
+            "&:focus-within": {
+              boxShadow: `${theme.shadows[4]}, 0 0 0 2px ${alpha(
+                theme.palette.primary.main,
+                0.5,
+              )}`,
+            },
+          }}
+        >
+          <SearchRoundedIcon sx={{ fontSize: 20, color: "text.secondary" }} />
+          <InputBase
+            id={params.id}
+            inputProps={params.inputProps}
+            placeholder="Search elements (2+ letters)"
+            sx={{ flex: 1, minWidth: 0, fontSize: 14 }}
+          />
+          {inputValue && (
+            <IconButton
+              size="small"
+              aria-label="Clear search"
+              onClick={() => setInputValue("")}
+            >
+              <CloseRoundedIcon fontSize="small" />
+            </IconButton>
+          )}
+        </Box>
+      )}
+    />
+  );
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+/* ---------------------------------------------------------------------- */
+/*  dashboardSearch.js                                                     */
+/*  Logic behind the dashboard search box. The search finds dashboard      */
+/*  ELEMENTS (cards and panels) by name, shows each with its subheader,    */
+/*  and scrolls to the one the user picks.                                 */
+/*                                                                         */
+/*  A searchable element is   { id, title, subtitle, kind }:               */
+/*    - id:       matches a `data-search-id` attribute in the page         */
+/*                (SearchTarget.jsx for panels, KpiStatCard for cards).    */
+/*    - title:    element name, e.g. "Loans".                              */
+/*    - subtitle: what the element is for — this is what tells two         */
+/*                same-named elements apart (the "Loans" treemap vs the    */
+/*                "Loans" date-wise chart).                                */
+/*    - kind:     small label at the right of the option ("Card"/"Chart").*/
+/* ---------------------------------------------------------------------- */
+
+export const MIN_SEARCH_LENGTH = 2;
+const MAX_RESULTS = 12;
+const FLASH_MS = 1600;
+
+/* ---- ids ----------------------------------------------------------------- */
+
+export const kpiSearchId = (cardId) => `kpi-${cardId}`;
+
+/* ---- ranking ------------------------------------------------------------- */
+
+/**
+ * Elements matching `rawTerm`, best first:
+ *   title starts with it  >  title contains it  >  subtitle contains it.
+ * Returns [] until the term has MIN_SEARCH_LENGTH characters.
+ */
+export function rankSearchItems(items, rawTerm) {
+  const term = (rawTerm ?? "").trim().toLowerCase();
+  if (term.length < MIN_SEARCH_LENGTH) return [];
+
+  return items
+    .map((item) => {
+      const title = item.title.toLowerCase();
+      const subtitle = (item.subtitle ?? "").toLowerCase();
+      let score = 0;
+      if (title.startsWith(term)) score = 3;
+      else if (title.includes(term)) score = 2;
+      else if (subtitle.includes(term)) score = 1;
+      return { item, score };
+    })
+    .filter((entry) => entry.score > 0)
+    .sort((a, b) => b.score - a.score) // Array.sort is stable: ties keep page order
+    .slice(0, MAX_RESULTS)
+    .map((entry) => entry.item);
+}
+
+/* ---- navigation ---------------------------------------------------------- */
+
+const prefersReducedMotion = () =>
+  typeof window !== "undefined" &&
+  window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+
+/**
+ * Scrolls the element with `data-search-id={id}` (searched inside `root`)
+ * into view and flashes an outline around it. Returns false if not found.
+ * The flash styles live in DashboardOverview (GlobalStyles).
+ */
+export function scrollToSearchTarget(root, id) {
+  if (!root || !id) return false;
+  const target = root.querySelector(`[data-search-id="${CSS.escape(id)}"]`);
+  if (!target) return false;
+
+  target.scrollIntoView({
+    behavior: prefersReducedMotion() ? "auto" : "smooth",
+    block: "center",
+    inline: "nearest", // also slides the KPI card row to a hidden card
+  });
+
+  // Restart the flash even if the same element is picked twice in a row.
+  target.removeAttribute("data-search-flash");
+  void target.offsetWidth; // force reflow so the animation restarts
+  target.setAttribute("data-search-flash", "true");
+  window.setTimeout(() => target.removeAttribute("data-search-flash"), FLASH_MS);
+  return true;
+}
+
+/* ---- panel items --------------------------------------------------------- */
+
+function findSection(sections, ...keys) {
+  for (const key of keys) {
+    const found = sections?.find((s) => s.key === key);
+    if (found) return found;
+  }
+  return undefined;
+}
+
+/**
+ * Searchable PANELS of the dashboard (the KPI cards are added by
+ * DashboardOverview). Titles come from the API responses so they always
+ * match what is on screen; the subtitle is the API's own when it sends one,
+ * otherwise a short description of what that panel is for. The ids must match
+ * the <SearchTarget id="…"> wrappers in DepositsLoansDashboard.jsx.
+ */
+export function buildPanelSearchItems({ data, trendSections }) {
+  if (!data) return [];
+
+  const loans = findSection(trendSections, "loans", "loansBreakdown");
+  const demand = findSection(trendSections, "demandDeposits");
+  const time = findSection(trendSections, "timeDeposits");
+  const total = findSection(trendSections, "totalDeposits", "totaldeposittrend");
+
+  return [
+    {
+      id: "deposits-composition",
+      title: data.depositsComposition?.title || "Deposits",
+      subtitle: data.depositsComposition?.subtitle || "Composition by category",
+      kind: "Chart",
+    },
+    {
+      id: "loans-composition",
+      title: data.loansComposition?.title || "Loans",
+      subtitle: data.loansComposition?.subtitle || "Composition by category",
+      kind: "Chart",
+    },
+    {
+      id: "loan-distribution",
+      title: loans?.title || "Loans",
+      subtitle: "Date-wise distribution by product",
+      kind: "Chart",
+    },
+    {
+      id: "casa-gauge",
+      title: data.casaGauge?.title || "CASA Ratio",
+      subtitle: data.casaGauge?.subtitle || "Current ratio against target bands",
+      kind: "Gauge",
+    },
+    {
+      id: "demand-deposits-panel",
+      title: demand?.title || "Demand Deposits",
+      subtitle: "Latest date by product",
+      kind: "Chart",
+    },
+    {
+      id: "time-deposits-panel",
+      title: time?.title || "Time Deposits",
+      subtitle: "Latest date by product",
+      kind: "Chart",
+    },
+    {
+      id: "total-deposits-trend",
+      title: total?.title || "Total Deposits",
+      subtitle: "Demand vs Time deposits, day by day",
+      kind: "Chart",
+    },
+    {
+      id: "deposits-forecast",
+      title: "Deposits Forecast",
+      subtitle: "Demand and Time deposits — previous days and forecast",
+      kind: "Chart",
+    },
+    {
+      id: "loans-forecast",
+      title: "Loans Forecast",
+      subtitle: "Loans — previous days and forecast",
+      kind: "Chart",
+    },
+  ];
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+/* ---------------------------------------------------------------------- */
+/*  SearchTarget.jsx                                                       */
+/*  Marks a dashboard panel as something the header search can jump to.    */
+/*  It only adds a `data-search-id` hook (see dashboardSearch.js) — the    */
+/*  wrapped panel is not changed in any way.                               */
+/* ---------------------------------------------------------------------- */
+
+import React from "react";
+import { Box } from "@mui/material";
+import { RADIUS } from "./Common";
+
+/**
+ * Props:
+ *  - id: must match an item id from buildPanelSearchItems().
+ *  - children: the panel.
+ */
+export default function SearchTarget({ id, children }) {
+  return (
+    <Box
+      data-search-id={id}
+      sx={{ height: "100%", minWidth: 0, borderRadius: RADIUS.lg }}
+    >
+      {children}
+    </Box>
+  );
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+/* ---------------------------------------------------------------------- */
+/*  DashboardOverview.jsx                                                  */
+/*  Top box of the dashboard — ONE panel holding two rows:                 */
+/*    Row 1: "Welcome {first name}!" (left) + search field (right).        */
+/*    Row 2: KPI cards in an auto-sliding row (5 visible, the rest slide). */
+/*                                                                         */
+/*  Card values, tags and charts are derived from the trend-data and       */
+/*  forecast-data sections already loaded by DashboardPage (see            */
+/*  kpiCards.js); nothing new is fetched here.                             */
+/*                                                                         */
+/*  Search: the field lists dashboard elements (these KPI cards + the      */
+/*  panels passed in as `panelSearchItems`); picking one scrolls to it.    */
+/* ---------------------------------------------------------------------- */
+
+import React, { useCallback, useMemo } from "react";
+import { useSelector } from "react-redux";
+import { Box, GlobalStyles, Typography } from "@mui/material";
+import { alpha, useTheme } from "@mui/material/styles";
+import { GlassPanel, textPrimarySx } from "./Common";
+import DashboardSearchField from "./DashboardSearchField";
+import KpiCardSlider from "./KpiCardSlider";
+import KpiStatCard from "./KpiStatCard";
+import { buildKpiCards } from "./kpiCards";
+import { kpiSearchId, scrollToSearchTarget } from "./dashboardSearch";
+
+const AUTO_SLIDE_MS = 4000;
+
+const capitalize = (text) =>
+  text ? text.charAt(0).toUpperCase() + text.slice(1).toLowerCase() : "";
+
+/**
+ * First name from the auth user. Tries explicit first-name fields, then the
+ * first word of a full-name style field. Adjust the field list here if your
+ * user object uses different names.
+ */
+function getFirstName(user) {
+  if (!user || typeof user !== "object") return "";
+  const explicit = user.firstName ?? user.first_name ?? user.firstname;
+  const raw =
+    typeof explicit === "string" && explicit.trim()
+      ? explicit
+      : [user.fullName, user.name, user.userName, user.username].find(
+          (v) => typeof v === "string" && v.trim(),
+        ) ?? "";
+  return capitalize(raw.trim().split(/\s+/)[0]);
+}
+
+/**
+ * Props:
+ *  - trendSections: mapped trend-data sections (previous days).
+ *  - forecastSections: mapped forecast-data sections (future days).
+ *  - casaPercent: CASA ratio as a percentage (0–100) or null — data.casaGauge.value.
+ *  - casaBands: { low, high } or null — data.casaGauge.bands (CASA tag text).
+ *  - panelSearchItems: searchable panels (see buildPanelSearchItems).
+ *  - searchRootRef: ref to the dashboard root the search scrolls inside.
+ */
+export default function DashboardOverview({
+  trendSections,
+  forecastSections,
+  casaPercent,
+  casaBands,
+  panelSearchItems,
+  searchRootRef,
+}) {
+  const theme = useTheme();
+  const user = useSelector((state) => state.auth.user);
+  const firstName = getFirstName(user);
+
+  const cards = useMemo(
+    () =>
+      buildKpiCards({
+        trendSections,
+        forecastSections,
+        casaPercent,
+        casaBands,
+      }),
+    [trendSections, forecastSections, casaPercent, casaBands],
+  );
+
+  // Everything the search can find: these cards first, then the panels.
+  const searchItems = useMemo(
+    () => [
+      ...cards.map((card) => ({
+        id: kpiSearchId(card.id),
+        title: card.label,
+        subtitle: "Summary card",
+        kind: "Card",
+      })),
+      ...(panelSearchItems ?? []),
+    ],
+    [cards, panelSearchItems],
+  );
+
+  const handleSelect = useCallback(
+    (item) => scrollToSearchTarget(searchRootRef.current, item.id),
+    [searchRootRef],
+  );
+
+  return (
+    <GlassPanel sx={{ p: { xs: 2, md: 3 } }}>
+      {/* Outline flash on the element the search just jumped to. */}
+      <GlobalStyles
+        styles={`
+          @keyframes dashboard-search-flash {
+            0%, 65% { outline-color: ${alpha(theme.palette.primary.main, 0.9)}; }
+            100%    { outline-color: transparent; }
+          }
+          [data-search-flash="true"] {
+            outline: 3px solid transparent;
+            outline-offset: 4px;
+            animation: dashboard-search-flash 1.6s ease-out;
+          }
+        `}
+      />
+
+      {/* Row 1 — welcome + search */}
+      <Box
+        sx={{
+          display: "flex",
+          flexDirection: { xs: "column", sm: "row" },
+          alignItems: { xs: "flex-start", sm: "center" },
+          justifyContent: "space-between",
+          gap: 2,
+          mb: 2.5,
+        }}
+      >
+        <Typography
+          component="h1"
+          sx={{
+            ...textPrimarySx,
+            fontSize: { xs: 22, md: 28 },
+            fontWeight: 700,
+            lineHeight: 1.2,
+          }}
+        >
+          {firstName ? `Welcome ${firstName}!` : "Welcome!"}
+        </Typography>
+
+        <DashboardSearchField items={searchItems} onSelect={handleSelect} />
+      </Box>
+
+      {/* Row 2 — KPI cards */}
+      <KpiCardSlider autoSlideMs={AUTO_SLIDE_MS}>
+        {cards.map((card) => (
+          <KpiStatCard
+            key={card.id}
+            label={card.label}
+            value={card.value}
+            valueGroup={card.valueGroup}
+            type={card.type}
+            series={card.series}
+            seriesList={card.seriesList}
+            percent={card.percent}
+            tag={card.tag}
+            gradient={card.gradient}
+            searchId={kpiSearchId(card.id)}
+          />
+        ))}
+      </KpiCardSlider>
+    </GlassPanel>
+  );
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+/* ---------------------------------------------------------------------- */
+/*  KpiStatCard.jsx                                                        */
+/*  Small gradient stat box: label, value + tag row, mini chart.*/
+/*  Presentational only — no data fetching, no click behaviour.            */
+/*                                                                         */
+/*  `type` picks the mini chart so the boxes look different:               */
+/*    "area"     filled trend line                                         */
+/*    "bar"      day-wise bars (latest day emphasised)                     */
+/*    "line"     plain trend line                                          */
+/*    "step"     stepped area                                              */
+/*    "progress" single stacked bar showing `percent` out of 100           */
+/*    "forecast" two dashed lines (see `seriesList`)                       */
+/*                                                                         */
+/*  Charts are "zoomed": the Y range hugs the data (with headroom) instead */
+/*  of starting at 0, so small day-to-day changes stay visible. Identical  */
+/*  values on every day still draw a flat chart — that is the real data.   */
+/* ---------------------------------------------------------------------- */
+
+import React, { useMemo } from "react";
+import { Box, Stack, Typography } from "@mui/material";
+import {
+  Area,
+  AreaChart,
+  Bar,
+  BarChart,
+  Cell,
+  Line,
+  LineChart,
+  ResponsiveContainer,
+  XAxis,
+  YAxis,
+} from "recharts";
+import { RADIUS } from "./Common";
+
+const CHART_HEIGHT = 64;
+const CHART_MARGIN = { top: 4, right: 0, left: 0, bottom: 0 };
+const WHITE = "#ffffff";
+const WHITE_SOFT = "rgba(255,255,255,0.55)";
+const WHITE_FILL = "rgba(255,255,255,0.28)";
+
+/**
+ * Y range hugging the data. `below` / `above` are multiples of the data
+ * range added under the minimum / over the maximum. When every value is the
+ * same (range 0) a 5% band of the value is used so the chart stays centred.
+ */
+function zoomDomain(values, below, above) {
+  const min = Math.min(...values);
+  const max = Math.max(...values);
+  const unit = max - min || Math.abs(max) * 0.05 || 1;
+  return [min - unit * below, max + unit * above];
+}
+
+function toPoints(series) {
+  return (series ?? []).map((value, index) => ({ index, value }));
+}
+
+function ProgressChart({ percent }) {
+  if (!Number.isFinite(percent)) return null;
+  const used = Math.min(Math.max(percent, 0), 100);
+  return (
+    <ResponsiveContainer width="100%" height={CHART_HEIGHT}>
+      <BarChart
+        layout="vertical"
+        data={[{ name: "ratio", used, rest: 100 - used }]}
+        margin={{ top: 0, right: 0, left: 0, bottom: 0 }}
+      >
+        <XAxis type="number" domain={[0, 100]} hide />
+        <YAxis type="category" dataKey="name" hide />
+        <Bar
+          dataKey="used"
+          stackId="ratio"
+          fill={WHITE}
+          barSize={16}
+          radius={[8, 0, 0, 8]}
+          isAnimationActive={false}
+        />
+        <Bar
+          dataKey="rest"
+          stackId="ratio"
+          fill={WHITE_FILL}
+          barSize={16}
+          radius={[0, 8, 8, 0]}
+          isAnimationActive={false}
+        />
+      </BarChart>
+    </ResponsiveContainer>
+  );
+}
+
+function ForecastChart({ seriesList }) {
+  const data = useMemo(() => {
+    const [first = [], second = []] = seriesList ?? [];
+    const length = Math.max(first.length, second.length);
+    return Array.from({ length }, (_, index) => ({
+      index,
+      first: first[index],
+      second: second[index],
+    }));
+  }, [seriesList]);
+
+  if (data.length < 2) return <Box sx={{ height: CHART_HEIGHT }} />;
+
+  const all = data.flatMap((d) => [d.first, d.second]).filter(Number.isFinite);
+  const domain = zoomDomain(all, 0.5, 0.5);
+
+  return (
+    <ResponsiveContainer width="100%" height={CHART_HEIGHT}>
+      <LineChart data={data} margin={CHART_MARGIN}>
+        <XAxis dataKey="index" hide />
+        <YAxis domain={domain} hide />
+        <Line
+          type="monotone"
+          dataKey="first"
+          stroke={WHITE}
+          strokeWidth={2.5}
+          strokeDasharray="5 4"
+          dot={false}
+          activeDot={false}
+          isAnimationActive={false}
+        />
+        <Line
+          type="monotone"
+          dataKey="second"
+          stroke={WHITE_SOFT}
+          strokeWidth={2.5}
+          strokeDasharray="5 4"
+          dot={false}
+          activeDot={false}
+          isAnimationActive={false}
+        />
+      </LineChart>
+    </ResponsiveContainer>
+  );
+}
+
+function TrendChart({ type, series }) {
+  const data = useMemo(() => toPoints(series), [series]);
+
+  // Not enough points to draw a trend — keep the card height stable.
+  if (data.length < 2) return <Box sx={{ height: CHART_HEIGHT }} />;
+
+  const values = data.map((d) => d.value);
+
+  return (
+    <ResponsiveContainer width="100%" height={CHART_HEIGHT}>
+      {type === "bar" ? (
+        <BarChart data={data} margin={CHART_MARGIN}>
+          <XAxis dataKey="index" hide />
+          <YAxis domain={zoomDomain(values, 1, 0.15)} hide />
+          <Bar dataKey="value" radius={[3, 3, 0, 0]} isAnimationActive={false}>
+            {data.map((point) => (
+              <Cell
+                key={point.index}
+                fill={point.index === data.length - 1 ? WHITE : WHITE_SOFT}
+              />
+            ))}
+          </Bar>
+        </BarChart>
+      ) : type === "line" ? (
+        <LineChart data={data} margin={CHART_MARGIN}>
+          <XAxis dataKey="index" hide />
+          <YAxis domain={zoomDomain(values, 0.4, 0.4)} hide />
+          <Line
+            type="monotone"
+            dataKey="value"
+            stroke={WHITE}
+            strokeWidth={2.5}
+            dot={false}
+            activeDot={false}
+            isAnimationActive={false}
+          />
+        </LineChart>
+      ) : (
+        <AreaChart data={data} margin={CHART_MARGIN}>
+          <XAxis dataKey="index" hide />
+          <YAxis domain={zoomDomain(values, 1.2, 0.3)} hide />
+          <Area
+            type={type === "step" ? "stepAfter" : "monotone"}
+            dataKey="value"
+            stroke={WHITE}
+            strokeWidth={2}
+            fill={WHITE_FILL}
+            dot={false}
+            activeDot={false}
+            isAnimationActive={false}
+          />
+        </AreaChart>
+      )}
+    </ResponsiveContainer>
+  );
+}
+
+function MiniChart({ type, series, seriesList, percent }) {
+  if (type === "progress") return <ProgressChart percent={percent} />;
+  if (type === "forecast") return <ForecastChart seriesList={seriesList} />;
+  return <TrendChart type={type} series={series} />;
+}
+
+/**
+ * Props:
+ *  - label: box title (e.g. "Demand Deposits").
+ *  - value: already-formatted headline string (e.g. "₹168").
+ *  - valueGroup: optional [{ caption, value }] shown side by side instead of
+ *    `value` (used by the forecast card).
+ *  - type: "area" | "bar" | "line" | "step" | "progress" | "forecast".
+ *  - series: number[] oldest → latest (every type except progress/forecast).
+ *  - seriesList: number[][] — two series for "forecast".
+ *  - percent: number (0–100) — used by "progress".
+ *  - tag: short text pill on the right of the value (hidden when empty).
+ *  - gradient: [startColor, endColor] for the card background.
+ *  - searchId: value for the data-search-id hook the header search scrolls to.
+ */
+export default function KpiStatCard({
+  label,
+  value,
+  valueGroup,
+  type,
+  series,
+  seriesList,
+  percent,
+  tag,
+  gradient,
+  searchId,
+}) {
+  return (
+    <Box
+      data-search-id={searchId}
+      sx={{
+        display: "flex",
+        flexDirection: "column",
+        justifyContent: "space-between",
+        height: "100%",
+        minWidth: 0,
+        minHeight: 168,
+        p: 2,
+        borderRadius: RADIUS.md,
+        color: WHITE,
+        background: `linear-gradient(135deg, ${gradient[0]}, ${gradient[1]})`,
+        boxShadow: `0 8px 20px ${gradient[1]}33`,
+      }}
+    >
+      <Box>
+        <Typography
+          sx={{ fontSize: 13, fontWeight: 600, opacity: 0.92 }}
+          noWrap
+        >
+          {label}
+        </Typography>
+
+        {/* Value on the left, tag on the right. If the card is too narrow for
+            both, the tag drops to its own right-aligned line instead of being
+            cut off. */}
+        <Box
+          sx={{
+            display: "flex",
+            flexWrap: "wrap",
+            alignItems: "center",
+            justifyContent: "space-between",
+            columnGap: 1,
+            rowGap: 0.75,
+            minHeight: 36,
+            mt: 0.5,
+          }}
+        >
+          {valueGroup ? (
+            <Stack direction="row" spacing={2}>
+              {valueGroup.map((item) => (
+                <Box key={item.caption} sx={{ minWidth: 0 }}>
+                  <Typography
+                    sx={{ fontSize: 11, lineHeight: 1.2, opacity: 0.85 }}
+                    noWrap
+                  >
+                    {item.caption}
+                  </Typography>
+                  <Typography
+                    sx={{ fontSize: 17, fontWeight: 700, lineHeight: 1.3 }}
+                    noWrap
+                  >
+                    {item.value}
+                  </Typography>
+                </Box>
+              ))}
+            </Stack>
+          ) : (
+            <Typography
+              sx={{ fontSize: 22, fontWeight: 700, lineHeight: 1.3 }}
+              noWrap
+            >
+              {value}
+            </Typography>
+          )}
+
+          {tag && (
+            <Typography
+              component="span"
+              noWrap
+              sx={{
+                ml: "auto",
+                maxWidth: "100%",
+                px: 1.25,
+                py: 0.4,
+                borderRadius: 999,
+                bgcolor: "rgba(255,255,255,0.2)",
+                fontSize: 12,
+                fontWeight: 600,
+                lineHeight: 1.3,
+              }}
+            >
+              {tag}
+            </Typography>
+          )}
+        </Box>
+      </Box>
+
+      <Box sx={{ mt: 1 }}>
+        <MiniChart
+          type={type}
+          series={series}
+          seriesList={seriesList}
+          percent={percent}
+        />
+      </Box>
+    </Box>
+  );
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+/* ---------------------------------------------------------------------- */
+/*  DepositsLoansDashboard.jsx — root component                            */
+/*  Purely presentational. Static data comes from `data`; all trend data   */
+/*  comes from `trendSections` (/DS/dashboard/trend-data via trendApi.js)  */
+/*  and all forecast data from `forecastSections`                          */
+/*  (/DS/dashboard/forecast-data via forecastApi.js).                      */
+/*  - Overview: welcome + element search + KPI card slider (DashboardOverview).*/
+/*  - Demand/Time Deposits: bubble charts, most recent date only.         */
+/*  - Loan Distribution: DateWiseBarPanel (unchanged).                    */
+/*  - Total Deposits: Demand vs Time bars + Total line, full row.         */
+/*  - Deposits / Loans Forecast: previous days + forecast line charts.    */
+/*  - CASA Trend chart removed (CASA gauge stays).                        */
+/* ---------------------------------------------------------------------- */
+
+import React, { useMemo, useRef, useState } from "react";
+import { Box, Stack, Typography } from "@mui/material";
+import AccountBalanceRoundedIcon from "@mui/icons-material/AccountBalanceRounded";
+import AccountBalanceWalletRoundedIcon from "@mui/icons-material/AccountBalanceWalletRounded";
+import DescriptionRoundedIcon from "@mui/icons-material/DescriptionRounded";
+import TrendingUpRoundedIcon from "@mui/icons-material/TrendingUpRounded";
+import ShowChartRoundedIcon from "@mui/icons-material/ShowChartRounded";
+import { textPrimarySx, textSecondarySx } from "./Common";
+import HeatTree from "./HeatTree";
+import Gauge from "./Gauge";
+import DateWiseBarPanel from "./DateWiseBarPanel";
+import TrendBubbleChart from "./TrendBubbleChart";
+import TotalDepositsTrendPanel from "./TotalDepositsTrendPanel";
+import ForecastChartPanel from "./ForecastChartPanel";
+import DashboardOverview from "./DashboardOverview";
+import SearchTarget from "./SearchTarget";
+import { buildPanelSearchItems } from "./dashboardSearch";
+
+const DEMAND_COLOR = "#2a78d6";
+const TIME_COLOR = "#6250d6";
+const LOANS_COLOR = "#1f9d8b";
+
+/** Page title/subtitle (currently not rendered — see below). */
+function DashboardHeader({ config }) {
+  return (
+    <Stack
+      direction={{ xs: "column", lg: "row" }}
+      alignItems={{ xs: "flex-start", lg: "center" }}
+      justifyContent="space-between"
+      spacing={2}
+      sx={{ px: 0.5 }}
+    >
+      <Box>
+        <Typography
+          sx={{
+            ...textPrimarySx,
+            fontSize: { xs: 20, md: 24 },
+            fontWeight: 700,
+          }}
+        >
+          {config.title}
+        </Typography>
+        {config.subtitle && (
+          <Typography sx={{ ...textSecondarySx, fontSize: 13, mt: 0.25 }}>
+            {config.subtitle}
+          </Typography>
+        )}
+      </Box>
+    </Stack>
+  );
+}
+
+/** First section matching any of the given keys — supports both new API
+ * keys ("loans", "totalDeposits") and old ones ("loansBreakdown"). */
+function trendSection(trendSections, ...keys) {
+  for (const key of keys) {
+    const found = trendSections?.find((s) => s.key === key);
+    if (found) return found;
+  }
+  return undefined;
+}
+
+export default function DepositsLoansDashboard({
+  data,
+  trendSections,
+  forecastSections,
+  forecastLoading = false,
+}) {
+  const [selectedPanel, setSelectedPanel] = useState(null);
+
+  // Root element the header search field scans for text.
+  const searchRootRef = useRef(null);
+
+  // Hooks stay above the `!data` early return (rules of hooks).
+  const depositSeries = useMemo(
+    () => [
+      {
+        name: "Demand Deposits",
+        color: DEMAND_COLOR,
+        trendSection: trendSection(trendSections, "demandDeposits"),
+        forecastSection: trendSection(forecastSections, "demandDeposits"),
+      },
+      {
+        name: "Time Deposits",
+        color: TIME_COLOR,
+        trendSection: trendSection(trendSections, "timeDeposits"),
+        forecastSection: trendSection(forecastSections, "timeDeposits"),
+      },
+    ],
+    [trendSections, forecastSections],
+  );
+
+  const loanSeries = useMemo(
+    () => [
+      {
+        name: "Loans",
+        color: LOANS_COLOR,
+        trendSection: trendSection(trendSections, "loans", "loansBreakdown"),
+        forecastSection: trendSection(
+          forecastSections,
+          "loans",
+          "loansBreakdown",
+        ),
+      },
+    ],
+    [trendSections, forecastSections],
+  );
+
+  // Panels the header search can jump to (ids match the <SearchTarget>s below).
+  const panelSearchItems = useMemo(
+    () => buildPanelSearchItems({ data, trendSections }),
+    [data, trendSections],
+  );
+
+  if (!data) return null;
+
+  return (
+    <Box
+      ref={searchRootRef}
+      sx={{
+        display: "flex",
+        flexDirection: "column",
+        gap: 2.5,
+        minHeight: "90vh",
+      }}
+    >
+      {/* <DashboardHeader config={data.header} /> */}
+
+      <DashboardOverview
+        trendSections={trendSections}
+        forecastSections={forecastSections}
+        casaPercent={data.casaGauge?.value}
+        casaBands={data.casaGauge?.bands}
+        panelSearchItems={panelSearchItems}
+        searchRootRef={searchRootRef}
+      />
+
+      <Box
+        sx={{
+          display: "grid",
+          gridTemplateColumns: { xs: "1fr", md: "3fr 2fr" },
+          gap: 2.5,
+        }}
+      >
+        <SearchTarget id="deposits-composition">
+          <HeatTree
+            config={data.depositsComposition}
+            icon={AccountBalanceRoundedIcon}
+            gradientDark="#4f0e68"
+            gradientLight="#ea80ff"
+            shareLabel="of deposits"
+            panelId="deposits-treemap"
+            selectedPanel={selectedPanel}
+            onSelectPanel={setSelectedPanel}
+          />
+        </SearchTarget>
+        <SearchTarget id="loans-composition">
+          <HeatTree
+            config={data.loansComposition}
+            icon={AccountBalanceWalletRoundedIcon}
+            gradientDark="#086083"
+            gradientLight="#9ee7fd"
+            shareLabel="of loans"
+            panelId="loans-treemap"
+            selectedPanel={selectedPanel}
+            onSelectPanel={setSelectedPanel}
+          />
+        </SearchTarget>
+      </Box>
+
+      <Box
+        sx={{
+          display: "grid",
+          gridTemplateColumns: { xs: "1fr", md: "3fr 1fr" },
+          gap: 2.5,
+        }}
+      >
+        <SearchTarget id="loan-distribution">
+          <DateWiseBarPanel
+            icon={TrendingUpRoundedIcon}
+            section={trendSection(trendSections, "loans", "loansBreakdown")}
+            panelId="loan-distribution-bar"
+            selectedPanel={selectedPanel}
+            onSelectPanel={setSelectedPanel}
+          />
+        </SearchTarget>
+        <SearchTarget id="casa-gauge">
+          <Gauge
+            config={data.casaGauge}
+            panelId="casa-gauge"
+            selectedPanel={selectedPanel}
+            onSelectPanel={setSelectedPanel}
+          />
+        </SearchTarget>
+      </Box>
+
+      <Box
+        sx={{
+          display: "grid",
+          gridTemplateColumns: { xs: "1fr", md: "1fr 1fr" },
+          gap: 2.5,
+        }}
+      >
+        <SearchTarget id="demand-deposits-panel">
+          <TrendBubbleChart
+            icon={DescriptionRoundedIcon}
+            section={trendSection(trendSections, "demandDeposits")}
+            panelId="demand-deposits-bar"
+            selectedPanel={selectedPanel}
+            onSelectPanel={setSelectedPanel}
+          />
+        </SearchTarget>
+        <SearchTarget id="time-deposits-panel">
+          <TrendBubbleChart
+            icon={DescriptionRoundedIcon}
+            section={trendSection(trendSections, "timeDeposits")}
+            panelId="term-deposits-bar"
+            selectedPanel={selectedPanel}
+            onSelectPanel={setSelectedPanel}
+          />
+        </SearchTarget>
+      </Box>
+
+      <SearchTarget id="total-deposits-trend">
+        <TotalDepositsTrendPanel
+          icon={ShowChartRoundedIcon}
+          totalTrendSection={trendSection(
+            trendSections,
+            "totalDeposits",
+            "totaldeposittrend",
+          )}
+          demandSection={trendSection(trendSections, "demandDeposits")}
+          timeSection={trendSection(trendSections, "timeDeposits")}
+          panelId="total-deposits-trend"
+          selectedPanel={selectedPanel}
+          onSelectPanel={setSelectedPanel}
+        />
+      </SearchTarget>
+
+      <Box
+        sx={{
+          display: "grid",
+          gridTemplateColumns: { xs: "1fr", md: "1fr 1fr" },
+          gap: 2.5,
+        }}
+      >
+        <SearchTarget id="deposits-forecast">
+          <ForecastChartPanel
+            icon={TrendingUpRoundedIcon}
+            title="Deposits Forecast"
+            subtitle="Previous days (solid) and forecast (dashed) — total value"
+            series={depositSeries}
+            loading={forecastLoading}
+            panelId="deposits-forecast"
+            selectedPanel={selectedPanel}
+            onSelectPanel={setSelectedPanel}
+          />
+        </SearchTarget>
+        <SearchTarget id="loans-forecast">
+          <ForecastChartPanel
+            icon={TrendingUpRoundedIcon}
+            title="Loans Forecast"
+            subtitle="Previous days (solid) and forecast (dashed) — total value"
+            series={loanSeries}
+            loading={forecastLoading}
+            panelId="loans-forecast"
+            selectedPanel={selectedPanel}
+            onSelectPanel={setSelectedPanel}
+          />
+        </SearchTarget>
+      </Box>
+    </Box>
+  );
+}
 
