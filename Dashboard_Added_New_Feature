@@ -1,1 +1,161 @@
 
+/* ---------------------------------------------------------------------- */
+/*  CasaTrendPanel.jsx                                                     */
+/*  Day-by-day CASA ratio from trend-data (`casaRatioTrends`): a bold white*/
+/*  line with a thin drop line from every point down to the baseline, on a */
+/*  tinted-green glass panel (same header, font size and glass recipe as   */
+/*  every other card), with date labels slanted under it. View only.       */
+/* ---------------------------------------------------------------------- */
+
+import React, { useMemo } from "react";
+import { Box, Typography } from "@mui/material";
+import PercentRoundedIcon from "@mui/icons-material/PercentRounded";
+import {
+  Bar,
+  ComposedChart,
+  Line,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
+import { glass } from "../../theme/themePrimitives"; // adjust path to match your project structure
+import { GlassPanel, PanelHeader, RADIUS } from "./Common";
+import { formatDateLabel } from "./Utils";
+
+const WHITE = "#ffffff";
+const CHART_HEIGHT = 300;
+
+/** Y range that keeps the baseline well below the line so the drop lines have
+ * visible height, even when the ratio barely moves. */
+function computeDomain(values) {
+  const min = Math.min(...values);
+  const max = Math.max(...values);
+  const unit = max - min || Math.abs(max) * 0.05 || 1;
+  return [Math.max(0, min - unit * 3), max + unit * 0.4];
+}
+
+function CasaTooltip({ active, payload }) {
+  if (!active || !payload || !payload.length) return null;
+  const point = payload[0]?.payload;
+  if (!point) return null;
+  return (
+    <Box
+      sx={{
+        background: glass.panel(0.92),
+        backdropFilter: "blur(16px) saturate(160%)",
+        border: `1px solid ${glass.border}`,
+        borderRadius: RADIUS.sm,
+        px: 1.5,
+        py: 1,
+      }}
+    >
+      <Typography sx={{ fontSize: 11.5, fontWeight: 600, color: "text.secondary" }}>
+        {point.date}
+      </Typography>
+      <Typography sx={{ fontSize: 13, fontWeight: 700, color: "text.primary" }}>
+        {point.value.toFixed(2)}%
+      </Typography>
+    </Box>
+  );
+}
+
+/**
+ * Props:
+ *  - icon: MUI icon component for the panel header (defaults to a % icon).
+ *  - section: the `casaRatioTrends` section from trend-data (see trendApi.js).
+ *    Each row's `total` is the CASA ratio (%) for that date.
+ *  - panelId / selectedPanel / onSelectPanel: shared click-to-highlight wiring.
+ */
+export default function CasaTrendPanel({
+  icon = PercentRoundedIcon,
+  section,
+  panelId,
+  selectedPanel,
+  onSelectPanel,
+}) {
+  const rows = useMemo(
+    () =>
+      (section?.data ?? [])
+        .filter((row) => Number.isFinite(row.total))
+        .map((row) => ({ date: formatDateLabel(row.date), value: row.total })),
+    [section],
+  );
+
+  const domain = useMemo(
+    () => (rows.length ? computeDomain(rows.map((r) => r.value)) : [0, 1]),
+    [rows],
+  );
+
+  const title = section?.title || "CASA Ratio Trend";
+
+  return (
+    <GlassPanel
+      sx={{
+        p: 3,
+        color: WHITE,
+        // Green tint over the standard glass surface: GlassPanel's own blur
+        // and shadow still apply, so it reads as glass like the other cards.
+        background:
+          "linear-gradient(160deg, rgba(76,174,53,0.85) 0%, rgba(47,138,33,0.85) 100%)",
+      }}
+      selected={selectedPanel === panelId}
+      onClick={() => onSelectPanel?.(panelId)}
+    >
+      {/* Standard PanelHeader (same icon chip + 15px title as every card),
+          recoloured white for the green surface. */}
+      <Box sx={{ "& .MuiTypography-root": { color: WHITE } }}>
+        <PanelHeader icon={icon} title={title} iconColor={WHITE} />
+      </Box>
+
+      {rows.length >= 2 ? (
+        <Box sx={{ "& svg:focus, & svg *:focus": { outline: "none" } }}>
+          <ResponsiveContainer width="100%" height={CHART_HEIGHT}>
+            <ComposedChart
+              data={rows}
+              margin={{ top: 16, right: 20, left: 20, bottom: 0 }}
+            >
+              <XAxis
+                dataKey="date"
+                interval={0}
+                height={58}
+                tickLine={false}
+                axisLine={{ stroke: WHITE, strokeWidth: 3 }}
+                tick={{
+                  fill: WHITE,
+                  fontSize: 11,
+                  fontWeight: 700,
+                  angle: -45,
+                  textAnchor: "end",
+                }}
+              />
+              <YAxis hide domain={domain} />
+              <Tooltip content={<CasaTooltip />} cursor={false} />
+              {/* Thin bars = the drop line under every point. */}
+              <Bar
+                dataKey="value"
+                barSize={2}
+                fill="rgba(255,255,255,0.75)"
+                isAnimationActive={false}
+              />
+              <Line
+                type="linear"
+                dataKey="value"
+                stroke={WHITE}
+                strokeWidth={4}
+                strokeLinejoin="round"
+                dot={false}
+                activeDot={{ r: 5, fill: WHITE, strokeWidth: 0 }}
+                isAnimationActive={false}
+              />
+            </ComposedChart>
+          </ResponsiveContainer>
+        </Box>
+      ) : (
+        <Typography sx={{ textAlign: "center", fontSize: 13, opacity: 0.9, mt: 4 }}>
+          No data available.
+        </Typography>
+      )}
+    </GlassPanel>
+  );
+}
