@@ -1,1 +1,20 @@
+/* ---- load animation -------------------------------------------------------
+ * The mini charts draw in gradually when they first appear. Scoped to this
+ * file on purpose: only the overview's KPI charts animate; no other panel does.
+ * Users who prefer reduced motion get the charts instantly instead. */
+const ANIMATION_MS = 3000;
 
+const prefersReducedMotion = () =>
+  typeof window !== "undefined" &&
+  window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+
+const chartAnimation = () => ({
+  isAnimationActive: !prefersReducedMotion(),
+  animationDuration: ANIMATION_MS,
+  animationEasing: "ease-out",
+});
+
+
+
+
+{...chartAnimation()}
