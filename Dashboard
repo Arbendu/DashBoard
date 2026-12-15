@@ -4472,6 +4472,24 @@ const WHITE = "#ffffff";
 const WHITE_SOFT = "rgba(255,255,255,0.55)";
 const WHITE_FILL = "rgba(255,255,255,0.28)";
 
+
+/* ---- load animation -------------------------------------------------------
+ * The mini charts draw in gradually when they first appear. Scoped to this
+ * file on purpose: only the overview's KPI charts animate; no other panel does.
+ * Users who prefer reduced motion get the charts instantly instead. */
+const ANIMATION_MS = 2000;
+
+const prefersReducedMotion = () =>
+  typeof window !== "undefined" &&
+  window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+
+const chartAnimation = () => ({
+  isAnimationActive: !prefersReducedMotion(),
+  animationDuration: ANIMATION_MS,
+  animationEasing: "ease-out",
+});
+
+
 /**
  * Y range hugging the data. `below` / `above` are multiples of the data
  * range added under the minimum / over the maximum. When every value is the
@@ -4506,7 +4524,7 @@ function ProgressChart({ percent }) {
           fill={WHITE}
           barSize={16}
           radius={[8, 0, 0, 8]}
-          isAnimationActive={false}
+          {...chartAnimation()}
         />
         <Bar
           dataKey="rest"
@@ -4514,7 +4532,7 @@ function ProgressChart({ percent }) {
           fill={WHITE_FILL}
           barSize={16}
           radius={[0, 8, 8, 0]}
-          isAnimationActive={false}
+          {...chartAnimation()}
         />
       </BarChart>
     </ResponsiveContainer>
@@ -4550,7 +4568,7 @@ function ForecastChart({ seriesList }) {
           strokeDasharray="5 4"
           dot={false}
           activeDot={false}
-          isAnimationActive={false}
+          {...chartAnimation()}
         />
         <Line
           type="monotone"
@@ -4560,7 +4578,7 @@ function ForecastChart({ seriesList }) {
           strokeDasharray="5 4"
           dot={false}
           activeDot={false}
-          isAnimationActive={false}
+          {...chartAnimation()}
         />
       </LineChart>
     </ResponsiveContainer>
@@ -4581,7 +4599,7 @@ function TrendChart({ type, series }) {
         <BarChart data={data} margin={CHART_MARGIN}>
           <XAxis dataKey="index" hide />
           <YAxis domain={zoomDomain(values, 1, 0.15)} hide />
-          <Bar dataKey="value" radius={[3, 3, 0, 0]} isAnimationActive={false}>
+          <Bar dataKey="value" radius={[3, 3, 0, 0]} {...chartAnimation()}>
             {data.map((point) => (
               <Cell
                 key={point.index}
@@ -4601,7 +4619,7 @@ function TrendChart({ type, series }) {
             strokeWidth={2.5}
             dot={false}
             activeDot={false}
-            isAnimationActive={false}
+            {...chartAnimation()}
           />
         </LineChart>
       ) : (
@@ -4616,7 +4634,7 @@ function TrendChart({ type, series }) {
             fill={WHITE_FILL}
             dot={false}
             activeDot={false}
-            isAnimationActive={false}
+            {...chartAnimation()}
           />
         </AreaChart>
       )}
@@ -4757,6 +4775,7 @@ export default function KpiStatCard({
     </Box>
   );
 }
+
 
 
 
