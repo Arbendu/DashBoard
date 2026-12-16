@@ -984,7 +984,7 @@ export default function CasaTrendPanel({
 
 
 /* ---------------------------------------------------------------------- */
-/*  common.jsx — small, chart-agnostic building blocks                     */
+/*  Common.jsx — small, chart-agnostic building blocks                     */
 /*  GlassPanel, PanelHeader, MiniSelect, SectionHeader, BackButton, plus    */
 /*  shared style tokens. The actual page (API call, loading/error states,  */
 /*  renders <DepositsLoansDashboard />) is DashboardPage.jsx.              */
@@ -1020,7 +1020,7 @@ export const RADIUS = { lg: "20px", md: "16px", sm: "12px" };
  * Props: selected (bool, reserved for a click-to-highlight state),
  *        onClick (fn, makes the whole panel clickable), sx (overrides). */
 
-export function GlassPanel({ children, sx, selected, onClick, ...props }) {
+export function GlassPanel({ children, sx, selected, onClick, clickable = false, ...props }) {
   const theme = useTheme();
 
   return (
@@ -1038,7 +1038,7 @@ export function GlassPanel({ children, sx, selected, onClick, ...props }) {
         background: glass.panel(0.25),
         backdropFilter: "blur(5px)",
         boxShadow: theme.shadows[4],
-        cursor: onClick ? "pointer" : "default",
+        cursor: clickable ? "pointer" : "default",
         transition:
           "box-shadow 0.25s ease, transform 0.25s ease, border-color 0.2s ease",
         ...sx,
@@ -1241,9 +1241,7 @@ export function DashboardScrollbarStyles() {
     <GlobalStyles
       styles={{
         "html, body, *": {
-          overFlow: "hidden"
-        },
-        "html, body, *": {
+          overFlow: "hidden",
           scrollbarWidth: "thin",
           scrollbarColor: `${thumbBg} ${trackBg}`,
         },
@@ -1284,6 +1282,7 @@ export function DashboardScrollbarStyles() {
 
 
 
+
 /* ---------------------------------------------------------------------- */
 /*  DashboardOverview.jsx                                                  */
 /*  Top box of the dashboard — ONE panel holding two rows:                 */
@@ -1302,12 +1301,13 @@ import React, { useCallback, useMemo } from "react";
 import { useSelector } from "react-redux";
 import { Box, GlobalStyles, Typography } from "@mui/material";
 import { alpha, useTheme } from "@mui/material/styles";
-import { GlassPanel, textPrimarySx } from "./Common";
+import { GlassPanel, textPrimarySx, textSecondarySx } from "./Common";
 import DashboardSearchField from "./DashboardSearchField";
 import KpiCardSlider from "./KpiCardSlider";
 import KpiStatCard from "./KpiStatCard";
 import { buildKpiCards } from "./kpiCards";
 import { kpiSearchId, scrollToSearchTarget } from "./dashboardSearch";
+import InfoIcon from "@mui/icons-material/Info";
 
 const AUTO_SLIDE_MS = 4000;
 
@@ -1407,7 +1407,7 @@ export default function DashboardOverview({
           alignItems: { xs: "flex-start", sm: "center" },
           justifyContent: "space-between",
           gap: 2,
-          mb: 2.5,
+          mb: 1.5,
         }}
       >
         <Typography
@@ -1423,6 +1423,34 @@ export default function DashboardOverview({
         </Typography>
 
         <DashboardSearchField items={searchItems} onSelect={handleSelect} />
+      </Box>
+
+      {/* Full-width corporate callout strip (Option 2) */}
+      <Box
+        sx={{
+          display: "flex",
+          alignItems: "center",
+          gap: 1,
+          width: "100%",
+          px: 1.75,
+          py: 1,
+          mb: 2.5,
+          borderLeft: `4px solid ${theme.palette.primary.main}`,
+          bgcolor: alpha(theme.palette.primary.main, 0.08),
+          borderRadius: "0 8px 8px 0",
+        }}
+      >
+        <InfoIcon sx={{ fontSize: 18, color: "primary.main", flexShrink: 0 }} />
+        <Typography
+          variant="body2"
+          sx={{
+            color: "text.primary",
+            fontWeight: 600,
+            fontSize: 13.5,
+          }}
+        >
+          Note: All figures are in crores (₹ Cr)
+        </Typography>
       </Box>
 
       {/* Row 2 — KPI cards */}
@@ -1446,6 +1474,7 @@ export default function DashboardOverview({
     </GlassPanel>
   );
 }
+
 
 
 
@@ -4371,7 +4400,7 @@ export default function KpiCardSlider({ children, autoSlideMs = 4000 }) {
 
   return (
     <Box
-      sx={{ position: "relative" }}
+      sx={{ position: "relative"}}
       onPointerEnter={pause}
       onPointerLeave={resume}
       onFocus={pause}
@@ -4392,8 +4421,10 @@ export default function KpiCardSlider({ children, autoSlideMs = 4000 }) {
           overflowX: "auto",
           scrollSnapType: "x mandatory",
           // Room for the cards' shadows, which overflow-x would otherwise clip.
-          py: 1,
-          my: -1,
+          py: 1.5,
+          my: -1.5,
+          px: 1,
+          scrollPaddingInline: "8px",
           scrollbarWidth: "none",
           "&::-webkit-scrollbar": { display: "none" },
         }}
@@ -4422,6 +4453,7 @@ export default function KpiCardSlider({ children, autoSlideMs = 4000 }) {
     </Box>
   );
 }
+
 
 
 
@@ -4689,6 +4721,14 @@ export default function KpiStatCard({
         color: WHITE,
         background: `linear-gradient(135deg, ${gradient[0]}, ${gradient[1]})`,
         boxShadow: `0 8px 20px ${gradient[1]}33`,
+        transition: "transform 0.25s ease, box-shadow 0.25s ease",
+        position: "relative",
+        
+        "&:hover": {
+          transform: "translateY(-7px) scale(1.02)",
+          boxShadow: `0 12px 28px ${gradient[1]}55`,
+          zIndex: 1,
+        },
       }}
     >
       <Box>
@@ -4775,6 +4815,7 @@ export default function KpiStatCard({
     </Box>
   );
 }
+
 
 
 
