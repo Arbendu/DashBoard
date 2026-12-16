@@ -1,5 +1,5 @@
 // Post Api for day wise data
-dashboard/dashboard-data-by-date
+POST    DS/dashboard/dashboard-data-by-date
 
 
 // payload
