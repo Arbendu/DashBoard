@@ -57,3 +57,35 @@ import InfoIcon from "@mui/icons-material/Info";
           Note: All figures are in crores (₹ Cr)
         </Typography>
       </Box>
+
+
+
+
+
+
+
+  return (
+    <Box
+      data-search-id={searchId}
+      sx={{
+        display: "flex",
+        flexDirection: "column",
+        justifyContent: "space-between",
+        height: "100%",
+        minWidth: 0,
+        minHeight: 168,
+        p: 2,
+        borderRadius: RADIUS.md,
+        color: WHITE,
+        background: `linear-gradient(135deg, ${gradient[0]}, ${gradient[1]})`,
+        boxShadow: `0 8px 20px ${gradient[1]}33`,
+        cursor: "pointer",
+        transition: "transform 0.25s ease, box-shadow 0.25s ease",
+        willChange: "transform",
+        "&:hover": {
+          transform: "scale(1.03)",
+          boxShadow: `0 12px 28px ${gradient[1]}55`,
+          zIndex: 1,
+        },
+      }}
+    >
