@@ -1,0 +1,54 @@
+// Post Api for day wise data
+dashboard/dashboard-data-by-date
+
+
+// payload
+{
+    "id":4,"date":"12-12-2026"
+}
+
+
+// Response
+{
+    "data": {
+        "staticDashboardData": {
+            "YSA": {
+                "timedeposits": {
+                    "data": [
+                        {
+                            "headCode": "02767",
+                            "name": "Certificate of Deposit ",
+                            "type": "Time Deposit",
+                            "value": 2.52783757E8
+                        },
+                        {
+                            "headCode": "01169",
+                            "name": "Other Term Deposit ",
+                            "type": "Time Deposit",
+                            "value": 4.658265553E9
+                        },
+                        {
+                            "headCode": "01149",
+                            "name": "Special Term Deposit ",
+                            "type": "Time Deposit",
+                            "value": 1.168619694E9
+                        },
+                        {
+                            "headCode": "01129",
+                            "name": "term deposit ",
+                            "type": "Time Deposit",
+                            "value": 1.151497926E9
+                        }
+                    ],
+                    "id": 4,
+                    "key": "timedeposits",
+                    "title": "Time Deposits"
+                }
+            }
+        }
+    },
+    "message": "Dashboard data loaded",
+    "success": true,
+    "timestamp": "2026-12-16T09:56:33.671895200Z"
+}
+
