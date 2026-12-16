@@ -1,4 +1,4 @@
-/* ---- load animation -------------------------------------------------------
+e/* ---- load animation -------------------------------------------------------
  * The mini charts draw in gradually when they first appear. Scoped to this
  * file on purpose: only the overview's KPI charts animate; no other panel does.
  * Users who prefer reduced motion get the charts instantly instead. */
@@ -57,3 +57,44 @@ const chartAnimation = () => ({
 
         <DashboardSearchField items={searchItems} onSelect={handleSelect} />
       </Box>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<Box
+  sx={{
+    display: "inline-flex",
+    alignItems: "center",
+    gap: 1,
+    mt: 0.75,
+    px: 1.5,
+    py: 0.5,
+    borderLeft: `3px solid ${theme.palette.primary.main}`,
+    bgcolor: alpha(theme.palette.primary.main, 0.06),
+    borderRadius: "0 6px 6px 0",
+    width: "fit-content",
+  }}
+>
+  <Typography
+    variant="body2"
+    sx={{
+      color: "text.primary",
+      fontWeight: 600,
+      fontSize: 13,
+    }}
+  >
+    Note: All figures are in Crores (₹ Cr)
+  </Typography>
+</Box>
