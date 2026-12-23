@@ -1,0 +1,124 @@
+// POST api for manually select 7 days trend data
+
+DS/dashboard/dashboard-trends-data-by-date
+
+
+// Payload
+{
+  "id": 42,
+  "fromDate": "15-12-2026",
+  "toDate": "21-12-2026"
+}
+
+
+
+
+// Response
+{
+    "data": {
+        "trendsDashboardData": {
+            "YSA": {
+                "demandDeposits": {
+                    "data": [
+                        {
+                            "date": "15-12-2026",
+                            "values": [
+                                15.0,
+                                67.0,
+                                111.0,
+                                553.0
+                            ]
+                        },
+                        {
+                            "date": "16-12-2026",
+                            "values": [
+                                21.0,
+                                21.0,
+                                131.0,
+                                809.0
+                            ]
+                        },
+                        {
+                            "date": "17-12-2026",
+                            "values": [
+                                0.0,
+                                150.0,
+                                52.0,
+                                585.0
+                            ]
+                        },
+                        {
+                            "date": "18-12-2026",
+                            "values": [
+                                0.0,
+                                223.0,
+                                156.0,
+                                711.0
+                            ]
+                        },
+                        {
+                            "date": "19-12-2026",
+                            "values": [
+                                70.0,
+                                222.0,
+                                80.0,
+                                1087.0
+                            ]
+                        },
+                        {
+                            "date": "20-12-2026",
+                            "values": [
+                                18.0,
+                                78.0,
+                                12.0,
+                                705.0
+                            ]
+                        },
+                        {
+                            "date": "21-12-2026",
+                            "values": [
+                                59.0,
+                                109.0,
+                                67.0,
+                                630.0
+                            ]
+                        }
+                    ],
+                    "id": 42,
+                    "key": "demandDeposits",
+                    "products": [
+                        {
+                            "name": "Saving Bank A/c",
+                            "type": "Deposit",
+                            "code": "01039",
+                            "subType": "Demand Deposit"
+                        },
+                        {
+                            "name": "Current A/c",
+                            "type": "Deposit",
+                            "code": "01059",
+                            "subType": "Demand Deposit"
+                        },
+                        {
+                            "name": "Cash Credit Cr Balance",
+                            "type": "Deposit",
+                            "code": "01069",
+                            "subType": "Demand Deposit"
+                        },
+                        {
+                            "name": "Other Demand Deposit ",
+                            "type": "Deposit",
+                            "code": "01099",
+                            "subType": "Demand Deposit"
+                        }
+                    ],
+                    "title": "Demand Deposits"
+                }
+            }
+        }
+    },
+    "message": "Trend data from 15-12-2026 to 21-12-2026 loaded successfully",
+    "success": true,
+    "timestamp": "2026-12-22T06:21:53.362076Z"
+}
+ 
