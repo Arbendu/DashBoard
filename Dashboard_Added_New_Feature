@@ -1,1 +1,1883 @@
+/* ---------------------------------------------------------------------- */
+/*  trendApi.js                                                            */
+/*  GET /DS/dashboard/trend-data — endpoint path + response mapping into   */
+/*  { key, title, products, data }[] sections. Validates everything so a   */
+/*  malformed response can never crash the dashboard.                     */
+/* ---------------------------------------------------------------------- */
+
+import { normalizeDepositName, parseTrendDate } from "./Utils";
+
+export const TREND_DATA_ENDPOINT = "/DS/dashboard/trend-data";
+
+/** Finite, non-negative number, or 0 if it can't be trusted. */
+function toSafeAmount(raw) {
+  const n = Number(raw);
+  return Number.isFinite(n) && n >= 0 ? n : 0;
+}
+
+function mapProducts(rawProducts) {
+  if (!Array.isArray(rawProducts)) return [];
+  return rawProducts
+    .filter((p) => p && typeof p === "object")
+    .map((p) => ({
+      name: normalizeDepositName(p.name),
+      type: String(p.type || "")
+        .replace(/\s+/g, " ")
+        .trim(),
+      // Kept so Total Deposits can split products into Demand vs Time.
+      subType: String(p.subType || "")
+        .replace(/\s+/g, " ")
+        .trim(),
+      code: typeof p.code === "string" ? p.code : "",
+    }));
+}
+
+/** Each row's `values` lines up 1:1 with `products` (pads/trims), and rows
+ * are sorted oldest -> newest so the last row is always the latest date. */
+function mapDataRows(rawData, expectedLength) {
+  if (!Array.isArray(rawData)) return [];
+  return rawData
+    .filter(
+      (row) => row && typeof row === "object" && typeof row.date === "string",
+    )
+    .map((row) => {
+      const rawValues = Array.isArray(row.values) ? row.values : [];
+      const values = Array.from({ length: expectedLength }, (_, i) =>
+        toSafeAmount(rawValues[i]),
+      );
+      // API's date-wise total; falls back to the sum of values if missing/invalid.
+      const apiTotal = Number(row.totalvalue);
+      const total =
+        row.totalvalue != null && Number.isFinite(apiTotal) && apiTotal >= 0
+          ? apiTotal
+          : values.reduce((sum, v) => sum + v, 0);
+      return { date: row.date, values, total };
+    })
+    .sort((a, b) => {
+      const da = parseTrendDate(a.date);
+      const db = parseTrendDate(b.date);
+      if (!da || !db) return 0;
+      return da - db;
+    });
+}
+
+function mapSection(rawSection, fallbackKey = "") {
+  if (!rawSection || typeof rawSection !== "object") return null;
+  const products = mapProducts(rawSection.products);
+  return {
+    id: Number.isFinite(rawSection.id) ? rawSection.id : null,
+    key: typeof rawSection.key === "string" ? rawSection.key : fallbackKey,
+    title: typeof rawSection.title === "string" ? rawSection.title : "",
+    products,
+    data: mapDataRows(rawSection.data, products.length),
+  };
+}
+
+/**
+ * @param rawResponseData — response.data from /DS/dashboard/trend-data:
+ *   { trendsDashboardData: { YSA: { totalDeposits, demandDeposits,
+ *   timeDeposits, loans } } }, or a plain array of sections (old shape).
+ */
+export function mapTrendDataToSections(rawResponseData) {
+  // Old shape: an array of sections.
+  if (Array.isArray(rawResponseData)) {
+    return rawResponseData.map((sec) => mapSection(sec)).filter(Boolean);
+  }
+  // New shape: an object of sections under trendsDashboardData.YSA
+  // (falls back to the first branch if "YSA" isn't present).
+  const container = rawResponseData?.trendsDashboardData;
+  if (!container || typeof container !== "object") return [];
+  const branch =
+    container.YSA ??
+    Object.values(container).find((v) => v && typeof v === "object");
+  if (!branch || typeof branch !== "object") return [];
+  return Object.entries(branch)
+    .map(([key, sec]) => mapSection(sec, key))
+    .filter(Boolean);
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+/*  DateWiseBarPanel.jsx                                                   */
+/*  A multi-date panel — replaces the single-snapshot BarPanel for         */
+/*  Demand Deposits, Time Deposits, and Loan Distribution. Two things      */
+/*  live in this one panel:                                                */
+/*                                                                          */
+/*  1. OVERVIEW — every date in `section.data`.                            */
+/*  2. DRILL-DOWN — click ANY bar/point in the overview and it narrows to   */
+/*     that ONE date's breakdown, all categories, with a Back button to    */
+/*     return. Every bar/point in a cluster shares the same date, so a     */
+/*     click always drills into that date regardless of which one.        */
+/*                                                                          */
+/*  The icon button in the top-right corner swaps whichever view is        */
+/*  currently showing between BAR and LINE rendering.                     */
+/*                                                                          */
+/*  BAR VIEW = a "Line Bar Area Composed Chart" — grouped bars per          */
+/*  category (left axis, unchanged) PLUS a date-wise TOTAL (sum across     */
+/*  categories per date) drawn as a filled area + line on its own          */
+/*  independent right axis, since it's naturally several times larger      */
+/*  than any single category.                                             */
+/*                                                                          */
+/*  LINE VIEW = genuinely biaxial, but NOT via a separate "Total" line     */
+/*  (that moved to the bar view above). Instead, categories are split      */
+/*  into two axis groups by magnitude (smallest half -> left axis,         */
+/*  largest half -> right axis). This is the actual fix for "looks like a  */
+/*  straight/flat line": every category sharing ONE axis scaled to the     */
+/*  largest category's range squashes a smaller category's real day-to-   */
+/*  day movement down to nothing. Splitting by magnitude lets each axis    */
+/*  auto-scale tightly to its own group's actual range, so real movement   */
+/*  in EVERY category becomes visible — plus every line now uses a         */
+/*  smooth ("monotone") curve instead of straight segments.                */
+/*                                                                          */
+/*  Drill-down's line view keeps its own biaxial pairing (a category's     */
+/*  value on the left, the running cumulative total across categories on  */
+/*  the right) — that pairing is unrelated to the overview's and untouched */
+/*  by the changes above, just also drawn with smooth curves now.         */
+/*                                                                          */
+/*  DATA SHAPE — this consumes the "columnar" mock shape directly:         */
+/*    { title, products: [{name, type}], data: [{date, values}] }         */
+/*  where `values[i]` corresponds to `products[i]`. This is currently      */
+/*  wired to the local bankingData.json mock (see DepositsLoansDashboard   */
+/*  .jsx) rather than the live API — swap that one import for a real       */
+/*  fetch when a multi-date endpoint exists; nothing in this file needs    */
+/*  to change since it only cares about the shape above.                  */
+/* ---------------------------------------------------------------------- */
+
+import React, { useMemo, useState } from "react";
+import { Box, IconButton, Stack, Tooltip, Typography } from "@mui/material";
+import { alpha, useTheme } from "@mui/material/styles";
+import {
+  Area,
+  Bar,
+  ComposedChart,
+  CartesianGrid,
+  Cell,
+  Line,
+  LineChart as RechartsLineChart,
+  ResponsiveContainer,
+  Tooltip as RechartsTooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
+import ShowChartRoundedIcon from "@mui/icons-material/ShowChartRounded";
+import BarChartRoundedIcon from "@mui/icons-material/BarChartRounded";
+import { glass } from "../../theme/themePrimitives"; // adjust path to match your project structure
+import {
+  GlassPanel,
+  PanelHeader,
+  BackButton,
+  RADIUS,
+  textSecondarySx,
+} from "./Common";
+import { getColor, formatAmount, formatDateLabel } from "./Utils";
+
+const TOTAL_COLOR = "#E3B831"; // the date-wise Total's fixed accent color, in the bar/composed view only
+const DATA_COLOR = "#4f16aa";
+
+
+/** Custom line-chart dot that's actually clickable — recharts' `dot={{onClick}}`
+ * shorthand isn't a reliably documented event shape across versions; a
+ * custom render function is the well-documented way to get direct access
+ * to this point's own data row (including __isoDate) with no guessing. */
+function ClickableDot({ cx, cy, payload, fill, radius, onDotClick }) {
+  if (cx == null || cy == null) return null;
+  return (
+    <circle
+      cx={cx}
+      cy={cy}
+      r={radius}
+      fill={fill}
+      stroke="none"
+      style={{ cursor: onDotClick ? "pointer" : "default" }}
+      onClick={
+        onDotClick
+          ? (e) => {
+              e.stopPropagation();
+              onDotClick(payload.__isoDate);
+            }
+          : undefined
+      }
+    />
+  );
+}
+
+/** Small icon button, top-right, swapping the current view between bar
+ * and line — independent of whether that view is the overview or a
+ * drill-down. */
+function ChartTypeToggle({ chartType, onToggle }) {
+  const isLine = chartType === "line";
+  return (
+    <Tooltip title={isLine ? "Switch to bar chart" : "Switch to line chart"}>
+      <IconButton
+        size="small"
+        onClick={(e) => {
+          e.stopPropagation();
+          onToggle();
+        }}
+      >
+        {isLine ? (
+          <BarChartRoundedIcon fontSize="small" />
+        ) : (
+          <ShowChartRoundedIcon fontSize="small" />
+        )}
+      </IconButton>
+    </Tooltip>
+  );
+}
+
+/** Custom tooltip for the overview (multi-date) chart — lists every
+ * category's value, plus the date-wise Total when present, for the
+ * hovered date. Works for both the composed bar view and the line view,
+ * since it just lists whatever series are actually in `payload`. */
+function OverviewTooltip({ active, payload, label, theme }) {
+  if (!active || !payload || !payload.length) return null;
+  // The composed bar view draws "Total" as both an Area (fill) and a Line
+  // (crisp stroke) sharing the same dataKey, so it appears twice in the
+  // raw payload — keep only the first occurrence of each series.
+  const seen = new Set();
+  const uniquePayload = payload.filter((p) => {
+    if (seen.has(p.dataKey)) return false;
+    seen.add(p.dataKey);
+    return true;
+  });
+  return (
+    <Box
+      sx={{
+        background: glass.panel(0.92),
+        backdropFilter: "blur(16px) saturate(160%)",
+        border: `1px solid ${glass.border}`,
+        borderRadius: RADIUS.sm,
+        px: 1.5,
+        py: 1,
+        boxShadow: theme.shadows[8],
+        maxWidth: 220,
+      }}
+    >
+      <Typography
+        sx={{
+          fontSize: 11.5,
+          fontWeight: 600,
+          color: "text.secondary",
+          mb: 0.5,
+        }}
+      >
+        {label}
+      </Typography>
+      {uniquePayload.map((p) => (
+        <Stack
+          key={p.dataKey}
+          direction="row"
+          spacing={0.75}
+          alignItems="center"
+          sx={{ mb: 0.25 }}
+        >
+          <Box
+            sx={{
+              width: 7,
+              height: 7,
+              borderRadius: "2px",
+              bgcolor: p.color,
+              flexShrink: 0,
+            }}
+          />
+          <Typography sx={{ fontSize: 11.5, color: "text.primary" }} noWrap>
+            {p.dataKey}: <b>{formatAmount(p.value)}</b>
+          </Typography>
+        </Stack>
+      ))}
+    </Box>
+  );
+}
+
+/** Custom tooltip for the drill-down (single-date) chart — shows the
+ * category's own value (left axis) and, when present, the running
+ * cumulative total (right axis, line view only). */
+function DrilldownTooltip({ active, payload, label, theme }) {
+  if (!active || !payload || !payload.length) return null;
+  const valuePoint = payload.find((p) => p.dataKey === "value");
+  const cumulativePoint = payload.find((p) => p.dataKey === "cumulative");
+  return (
+    <Box
+      sx={{
+        background: glass.panel(0.92),
+        backdropFilter: "blur(16px) saturate(160%)",
+        border: `1px solid ${glass.border}`,
+        borderRadius: RADIUS.sm,
+        px: 1.5,
+        py: 1,
+        boxShadow: theme.shadows[8],
+      }}
+    >
+      <Typography
+        sx={{ fontSize: 11.5, fontWeight: 600, color: "text.secondary" }}
+      >
+        {label}
+      </Typography>
+      {valuePoint && (
+        <Typography
+          sx={{
+            fontSize: 14,
+            fontWeight: 800,
+            color: valuePoint.payload.__color,
+          }}
+        >
+          {formatAmount(valuePoint.value)}
+        </Typography>
+      )}
+      {cumulativePoint && (
+        <Typography
+          sx={{ fontSize: 11.5, fontWeight: 600, color: TOTAL_COLOR }}
+        >
+          Running total: {formatAmount(cumulativePoint.value)}
+        </Typography>
+      )}
+    </Box>
+  );
+}
+
+/**
+ * Props:
+ *  - section: { title, products: {name, type}[], data: {date, values: number[]}[] }
+ *    (matches bankingData.json's per-section shape exactly)
+ *  - icon: MUI icon component for the panel header
+ *  - onDrilldownChange: optional (date: string | null) => void, fired
+ *    whenever the drill-down state changes — lets a parent know without
+ *    lifting the whole state up.
+ *  - panelId / selectedPanel / onSelectPanel: optional click-to-highlight
+ *    wiring, shared with every other panel (see GlassPanel in common.jsx).
+ */
+export default function DateWiseBarPanel({
+  section,
+  icon,
+  onDrilldownChange,
+  panelId,
+  selectedPanel,
+  onSelectPanel,
+  onBackToParent, // optional: renders an extra Back button at THIS component's top (overview) level — for when a wrapping panel embeds this as a sub-view (see TotalDepositsTrendPanel.jsx) and needs its own way back up, separate from this component's own date-drilldown Back button
+  headerAction, // optional: extra header control, overview level only
+  notice, // optional: error line under the header
+  titleOverride, // optional: shown instead of section.title — for when a wrapping panel wants a more specific label
+}) {
+  const theme = useTheme();
+  const [chartType, setChartType] = useState("bar"); // "bar" | "line" — applies to whichever view is active
+  const [selectedDate, setSelectedDate] = useState(null); // null = overview, else the drilled-into date
+
+  // Defensive fallback — with real network data, `section` can briefly be
+  // undefined (still loading, or this key wasn't in the response) instead
+  // of always synchronously present like the old bankingData.json mock
+  // was. Every hook below still needs to run every render (Rules of
+  // Hooks), so it runs against this safe empty shape; the actual "no
+  // data" message is rendered further down, after all hooks have run.
+  const safeTitle = titleOverride || section?.title || "";
+  const products = Array.isArray(section?.products) ? section.products : [];
+  const dataRows = Array.isArray(section?.data) ? section.data : [];
+
+  const gridStrokeColor = alpha(theme.palette.text.primary, 0.08);
+
+  // One consistent color per PRODUCT (category), by its fixed position in
+  // the products list — never by date or render order, so a category's
+  // color never shifts between the overview and a drill-down.
+  const colorForProduct = useMemo(() => {
+    const map = new Map(
+      products.map((p, i) => [p.name, getColor(p.name, i, theme)]),
+    );
+    return (name) => map.get(name) || getColor(name, 0, theme);
+  }, [products, theme]);
+
+  // NEW: splits categories into a "left axis" and "right axis" group by
+  // magnitude (using each category's most recent value) — this is what
+  // makes the overview LINE view genuinely biaxial, and is the actual fix
+  // for lines looking flat: one shared axis scaled to the largest
+  // category flattens a smaller category's real day-to-day movement.
+  const axisGroupFor = useMemo(() => {
+    const latest = products.map((p, i) => ({
+      name: p.name,
+      value: dataRows[dataRows.length - 1]?.values[i] ?? 0,
+    }));
+    const sorted = [...latest].sort((a, b) => a.value - b.value);
+    const mid = Math.ceil(sorted.length / 2);
+    const map = new Map(
+      sorted.map((item, idx) => [item.name, idx < mid ? "left" : "right"]),
+    );
+    return (name) => map.get(name) || "left";
+  }, [products, dataRows]);
+
+  // Overview rows: one object per date, with each product's value keyed
+  // by its own name — the shape Recharts' multi-series Bar/Line chart
+  // wants (one <Bar>/<Line> per key) — plus a "Total" (sum across
+  // products) for the composed bar view's right axis.
+  const overviewRows = useMemo(
+    () =>
+      dataRows.map((row) => {
+        const entry = { date: formatDateLabel(row.date), __isoDate: row.date };
+        products.forEach((p, i) => {
+          entry[p.name] = row.values[i];
+        });
+        entry.Total = row.values.reduce((sum, v) => sum + v, 0);
+        return entry;
+      }),
+    [dataRows, products],
+  );
+
+  // Drill-down rows: the single selected date's products, reshaped into
+  // the flat { name, value, __color } list the rest of the dashboard's
+  // single-series charts already use — plus a running "cumulative" total
+  // across categories (in the given product order) for the line view's
+  // right axis.
+  const drilldownRows = useMemo(() => {
+    if (!selectedDate) return [];
+    const row = dataRows.find((d) => d.date === selectedDate);
+    if (!row) return [];
+    let running = 0;
+    return products.map((p, i) => {
+      running += row.values[i];
+      return {
+        name: p.name,
+        value: row.values[i],
+        cumulative: running,
+        __color: colorForProduct(p.name),
+      };
+    });
+  }, [selectedDate, dataRows, products, colorForProduct]);
+
+  const handleDrillInto = (isoDate) => {
+    setSelectedDate(isoDate);
+    onDrilldownChange?.(isoDate);
+  };
+
+  const handleBack = () => {
+    setSelectedDate(null);
+    onDrilldownChange?.(null);
+  };
+
+  const isDrilldown = Boolean(selectedDate);
+  const drilldownLabel = isDrilldown ? formatDateLabel(selectedDate) : null;
+
+  // No section for this key yet (still loading, or missing from the
+  // response) — show a lightweight placeholder instead of crashing on
+  // products/data that don't exist. Same GlassPanel/PanelHeader shell and
+  // text style as the rest of the dashboard, so it doesn't look like a
+  // different kind of thing.
+  if (!section) {
+    return (
+      <GlassPanel
+        sx={{ p: 3 }}
+        selected={selectedPanel === panelId}
+        onClick={() => onSelectPanel?.(panelId)}
+      >
+        <PanelHeader icon={icon} title={safeTitle || "—"} />
+        <Typography sx={{ ...textSecondarySx, fontSize: 12.5 }}>
+          No data available.
+        </Typography>
+      </GlassPanel>
+    );
+  }
+
+  return (
+    <GlassPanel
+      sx={{ p: 3 }}
+      selected={selectedPanel === panelId}
+      onClick={() => onSelectPanel?.(panelId)}
+    >
+      <PanelHeader
+        icon={icon}
+        title={isDrilldown ? `${safeTitle} — ${drilldownLabel}` : safeTitle}
+        action={
+          <Stack direction="row" spacing={0.5} alignItems="center">
+            {!isDrilldown && headerAction}
+            {isDrilldown && <BackButton onBack={handleBack} />}
+            {!isDrilldown && onBackToParent && (
+              <BackButton onBack={onBackToParent} />
+            )}
+            <ChartTypeToggle
+              chartType={chartType}
+              onToggle={() =>
+                setChartType((v) => (v === "bar" ? "line" : "bar"))
+              }
+            />
+          </Stack>
+        }
+      />
+      {notice && (
+        <Typography role="alert" sx={{ color: "error.main", fontSize: 12 }}>
+          {notice}
+        </Typography>
+      )}
+
+      <Box
+        sx={{
+          width: "100%",
+          height: 220,
+          "& svg:focus, & svg *:focus": { outline: "none" },
+        }}
+      >
+        <ResponsiveContainer>
+          {isDrilldown ? (
+            chartType === "line" ? (
+              <RechartsLineChart
+                data={drilldownRows}
+                margin={{ top: 20, right: 8, left: -4, bottom: 6 }}
+              >
+                <CartesianGrid
+                  vertical={false}
+                  stroke={gridStrokeColor}
+                  strokeDasharray="3 5"
+                />
+                <XAxis
+                  dataKey="name"
+                  tick={{ fontSize: 10, fill: theme.palette.text.secondary }}
+                  axisLine={{ stroke: gridStrokeColor }}
+                  tickLine={false}
+                  interval={0}
+                  height={38}
+                />
+                <YAxis
+                  yAxisId="left"
+                  tick={{ fontSize: 11, fill: theme.palette.primary.main }}
+                  axisLine={false}
+                  tickLine={false}
+                  width={32}
+                />
+                <YAxis
+                  yAxisId="right"
+                  orientation="right"
+                  tick={{ fontSize: 11, fill: TOTAL_COLOR }}
+                  axisLine={false}
+                  tickLine={false}
+                  width={36}
+                />
+                <RechartsTooltip
+                  content={(props) => (
+                    <DrilldownTooltip {...props} theme={theme} />
+                  )}
+                />
+                <Line
+                  yAxisId="left"
+                  type="monotone"
+                  dataKey="value"
+                  name="Value"
+                  stroke={theme.palette.primary.main}
+                  strokeWidth={2}
+                  dot={{
+                    r: 3,
+                    fill: theme.palette.primary.main,
+                    strokeWidth: 0,
+                  }}
+                  isAnimationActive={false}
+                />
+              </RechartsLineChart>
+            ) : (
+              <ComposedChart
+                data={drilldownRows}
+                margin={{ top: 20, right: 16, left: -4, bottom: 6 }}
+                barCategoryGap="32%"
+              >
+                <CartesianGrid
+                  vertical={false}
+                  stroke={gridStrokeColor}
+                  strokeDasharray="3 5"
+                />
+                <XAxis
+                  dataKey="name"
+                  tick={{ fontSize: 10, fill: theme.palette.text.secondary }}
+                  axisLine={{ stroke: gridStrokeColor }}
+                  tickLine={false}
+                  interval={0}
+                  height={38}
+                />
+                <YAxis
+                  tick={{ fontSize: 11, fill: theme.palette.text.secondary }}
+                  axisLine={false}
+                  tickLine={false}
+                  width={32}
+                />
+                <RechartsTooltip
+                  cursor={{ fill: alpha(theme.palette.text.primary, 0.05) }}
+                  content={(props) => (
+                    <DrilldownTooltip {...props} theme={theme} />
+                  )}
+                />
+                <Bar dataKey="value" radius={[6, 6, 0, 0]} maxBarSize={40}>
+                  {drilldownRows.map((d) => (
+                    <Cell key={d.name} fill={d.__color} />
+                  ))}
+                </Bar>
+              </ComposedChart>
+            )
+          ) : chartType === "line" ? (
+            <RechartsLineChart
+              data={overviewRows}
+              margin={{ top: 20, right: 8, left: -4, bottom: 6 }}
+            >
+              <CartesianGrid
+                vertical={false}
+                stroke={gridStrokeColor}
+                strokeDasharray="3 5"
+              />
+              <XAxis
+                dataKey="date"
+                tick={{ fontSize: 10, fill: theme.palette.text.secondary }}
+                axisLine={{ stroke: gridStrokeColor }}
+                tickLine={false}
+                interval={0}
+                height={30}
+              />
+              <YAxis
+                yAxisId="left"
+                tick={{ fontSize: 11, fill: theme.palette.text.secondary }}
+                axisLine={false}
+                tickLine={false}
+                width={32}
+              />
+              <YAxis
+                yAxisId="right"
+                orientation="right"
+                tick={{ fontSize: 11, fill: theme.palette.text.secondary }}
+                axisLine={false}
+                tickLine={false}
+                width={36}
+              />
+              <RechartsTooltip
+                content={(props) => (
+                  <OverviewTooltip {...props} theme={theme} />
+                )}
+              />
+              {products.map((p) => (
+                <Line
+                  key={p.name}
+                  yAxisId={axisGroupFor(p.name)}
+                  type="monotone"
+                  dataKey={p.name}
+                  stroke={colorForProduct(p.name)}
+                  strokeWidth={2}
+                  dot={(dotProps) => (
+                    <ClickableDot
+                      key={dotProps.payload.__isoDate}
+                      {...dotProps}
+                      fill={colorForProduct(p.name)}
+                      radius={3}
+                      onDotClick={handleDrillInto}
+                    />
+                  )}
+                  activeDot={(dotProps) => (
+                    <ClickableDot
+                      key={`active-${dotProps.payload.__isoDate}`}
+                      {...dotProps}
+                      fill={colorForProduct(p.name)}
+                      radius={5}
+                      onDotClick={handleDrillInto}
+                    />
+                  )}
+                  isAnimationActive={false}
+                />
+              ))}
+            </RechartsLineChart>
+          ) : (
+            <ComposedChart
+              data={overviewRows}
+              margin={{ top: 20, right: 8, left: -4, bottom: 6 }}
+              barCategoryGap="20%"
+              barGap={2}
+            >
+              <CartesianGrid
+                vertical={false}
+                stroke={gridStrokeColor}
+                strokeDasharray="3 5"
+              />
+              <XAxis
+                dataKey="date"
+                tick={{ fontSize: 10, fill: theme.palette.text.secondary }}
+                axisLine={{ stroke: gridStrokeColor }}
+                tickLine={false}
+                interval={0}
+                height={30}
+              />
+              <YAxis
+                yAxisId="left"
+                tick={{ fontSize: 11, fill: theme.palette.text.secondary }}
+                axisLine={false}
+                tickLine={false}
+                width={32}
+              />
+              <YAxis
+                yAxisId="right"
+                orientation="right"
+                tick={{ fontSize: 11, fill: DATA_COLOR }}
+                axisLine={false}
+                tickLine={false}
+                width={36}
+              />
+              <RechartsTooltip
+                cursor={{ fill: alpha(theme.palette.text.primary, 0.05) }}
+                content={(props) => (
+                  <OverviewTooltip {...props} theme={theme} />
+                )}
+              />
+              {products.map((p) => (
+                <Bar
+                  key={p.name}
+                  yAxisId="left"
+                  dataKey={p.name}
+                  fill={colorForProduct(p.name)}
+                  radius={[3, 3, 0, 0]}
+                  maxBarSize={18}
+                  cursor="pointer"
+                  onClick={(data) => handleDrillInto(data.__isoDate)}
+                />
+              ))}
+              <Area
+                yAxisId="right"
+                type="monotone"
+                dataKey="Total"
+                name="Total"
+                fill={TOTAL_COLOR}
+                fillOpacity={0.12}
+                stroke="none"
+                isAnimationActive={false}
+              />
+              <Line
+                yAxisId="right"
+                type="monotone"
+                dataKey="Total"
+                name="Total"
+                stroke={TOTAL_COLOR}
+                strokeWidth={2}
+                dot={(dotProps) => (
+                  <ClickableDot
+                    key={`total-${dotProps.payload.__isoDate}`}
+                    {...dotProps}
+                    fill={TOTAL_COLOR}
+                    radius={3}
+                    onDotClick={handleDrillInto}
+                  />
+                )}
+                isAnimationActive={false}
+              />
+            </ComposedChart>
+          )}
+        </ResponsiveContainer>
+      </Box>
+
+      <Box
+        sx={{
+          mt: 1.5,
+          display: "grid",
+          gridTemplateColumns: "repeat(auto-fit, minmax(120px, 1fr))",
+          rowGap: 0.75,
+          columnGap: 1.5,
+        }}
+      >
+        {products.map((p) => (
+          <Stack
+            key={p.name}
+            direction="row"
+            spacing={0.75}
+            alignItems="center"
+          >
+            <Box
+              sx={{
+                width: 8,
+                height: 8,
+                borderRadius: "2px",
+                bgcolor: colorForProduct(p.name),
+                flexShrink: 0,
+              }}
+            />
+            <Typography
+              sx={{ ...textSecondarySx, fontSize: 11, fontWeight: 500 }}
+              noWrap
+            >
+              {p.name}
+            </Typography>
+          </Stack>
+        ))}
+        {!isDrilldown && chartType === "bar" && (
+          <Stack direction="row" spacing={0.75} alignItems="center">
+            <Box
+              sx={{
+                width: 8,
+                height: 8,
+                borderRadius: "2px",
+                bgcolor: TOTAL_COLOR,
+                flexShrink: 0,
+              }}
+            />
+            <Typography
+              sx={{ ...textSecondarySx, fontSize: 11, fontWeight: 500 }}
+              noWrap
+            >
+              Total (right axis)
+            </Typography>
+          </Stack>
+        )}
+      </Box>
+    </GlassPanel>
+  );
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+/* ---------------------------------------------------------------------- */
+/*  TotalDepositsTrendPanel.jsx                                            */
+/*  LEVEL 0 — "totalDeposits" section: for EACH DATE the 8 product values  */
+/*  are summed by subType into Demand and Time -> two bars per day (left   */
+/*  axis) + a Total line (right axis). Clicking a bar type drills into     */
+/*  LEVEL 1 (that type's 7-day breakdown via DateWiseBarPanel), which has  */
+/*  its own single-day drill-down (LEVEL 2).                              */
+/* ---------------------------------------------------------------------- */
+
+import React, { useMemo, useState } from "react";
+import { Box, Stack, Typography } from "@mui/material";
+import { alpha, useTheme } from "@mui/material/styles";
+import {
+  Bar,
+  CartesianGrid,
+  ComposedChart,
+  Line,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
+import { glass } from "../../theme/themePrimitives"; // adjust path to match your project structure
+import { GlassPanel, PanelHeader, RADIUS, textSecondarySx } from "./Common";
+import { formatAmount, formatDateLabel } from "./Utils";
+import DateWiseBarPanel from "./DateWiseBarPanel";
+import useTrendByRange from "./useTrendByRange";
+import TrendRangeControl from "./TrendRangeControl";
+
+const DEMAND_COLOR = "#2a78d6";
+const TIME_COLOR = "#6250d6";
+const TOTAL_LINE_COLOR = "#eb6834";
+
+const DEMAND_LABEL = "Demand Deposits";
+const TIME_LABEL = "Time Deposits";
+
+/** "demand" | "time" | null, from the product's subType (falls back to type). */
+function bucketFor(product) {
+  const tag = String(product?.subType || product?.type || "").toLowerCase();
+  if (tag.includes("demand")) return "demand";
+  if (tag.includes("time") || tag.includes("term")) return "time";
+  return null;
+}
+
+/** Sub-section with only one bucket's products — fallback for the Level 1
+ * drill-down if the API omits demandDeposits/timeDeposits. */
+function subSectionFor(section, bucket, title) {
+  if (!section) return undefined;
+  const products = Array.isArray(section.products) ? section.products : [];
+  const idx = products
+    .map((p, i) => (bucketFor(p) === bucket ? i : -1))
+    .filter((i) => i >= 0);
+  return {
+    key: `${section.key || "total"}-${bucket}`,
+    title,
+    products: idx.map((i) => products[i]),
+    data: (Array.isArray(section.data) ? section.data : []).map((row) => ({
+      date: row.date,
+      values: idx.map((i) => row.values?.[i] ?? 0),
+    })),
+  };
+}
+
+function TotalTooltip({ active, payload, label, theme }) {
+  if (!active || !payload || !payload.length) return null;
+  const seen = new Set();
+  const uniquePayload = payload.filter((p) => {
+    if (seen.has(p.dataKey)) return false;
+    seen.add(p.dataKey);
+    return true;
+  });
+  return (
+    <Box
+      sx={{
+        background: glass.panel(0.92),
+        backdropFilter: "blur(16px) saturate(160%)",
+        border: `1px solid ${glass.border}`,
+        borderRadius: RADIUS.sm,
+        px: 1.5,
+        py: 1,
+        boxShadow: theme.shadows[8],
+      }}
+    >
+      <Typography
+        sx={{
+          fontSize: 11.5,
+          fontWeight: 600,
+          color: "text.secondary",
+          mb: 0.5,
+        }}
+      >
+        {label}
+      </Typography>
+      {uniquePayload.map((p) => (
+        <Stack
+          key={p.dataKey}
+          direction="row"
+          spacing={0.75}
+          alignItems="center"
+          sx={{ mb: 0.25 }}
+        >
+          <Box
+            sx={{
+              width: 7,
+              height: 7,
+              borderRadius: "2px",
+              bgcolor: p.color,
+              flexShrink: 0,
+            }}
+          />
+          <Typography sx={{ fontSize: 11.5, color: "text.primary" }}>
+            {p.dataKey}: <b>{formatAmount(p.value)}</b>
+          </Typography>
+        </Stack>
+      ))}
+    </Box>
+  );
+}
+
+function LegendItem({ color, label }) {
+  return (
+    <Stack direction="row" spacing={0.75} alignItems="center">
+      <Box sx={{ width: 8, height: 8, borderRadius: "2px", bgcolor: color }} />
+      <Typography sx={{ ...textSecondarySx, fontSize: 11, fontWeight: 500 }}>
+        {label}
+      </Typography>
+    </Stack>
+  );
+}
+
+export default function TotalDepositsTrendPanel({
+  totalTrendSection: baseTotalSection,
+  demandSection,
+  timeSection,
+  icon,
+  panelId,
+  selectedPanel,
+  onSelectPanel,
+}) {
+  const theme = useTheme();
+  const gridStrokeColor = alpha(theme.palette.text.primary, 0.08);
+
+  // null = Level 0. "demand" | "time" = Level 1/2 (DateWiseBarPanel).
+  const [drillTarget, setDrillTarget] = useState(null);
+
+  const trend = useTrendByRange(baseTotalSection);
+  const totalTrendSection = trend.section;
+
+  // Per date: sum Demand-subType values and Time-subType values; Total = both.
+  const rows = useMemo(() => {
+    const products = Array.isArray(totalTrendSection?.products)
+      ? totalTrendSection.products
+      : [];
+    if (!Array.isArray(totalTrendSection?.data)) return [];
+    const buckets = products.map(bucketFor);
+    return totalTrendSection.data.map((row) => {
+      let demand = 0;
+      let time = 0;
+      buckets.forEach((bucket, i) => {
+        const v = Number(row.values?.[i]) || 0;
+        if (bucket === "demand") demand += v;
+        else if (bucket === "time") time += v;
+      });
+      return {
+        date: formatDateLabel(row.date),
+        [DEMAND_LABEL]: demand,
+        [TIME_LABEL]: time,
+        Total: demand + time,
+      };
+    });
+  }, [totalTrendSection]);
+
+  const hasData = rows.length > 0;
+
+  if (drillTarget) {
+    const section =
+      drillTarget === "demand"
+        ? (!trend.range && demandSection) ||
+          subSectionFor(totalTrendSection, "demand", DEMAND_LABEL)
+        : (!trend.range && timeSection) ||
+          subSectionFor(totalTrendSection, "time", TIME_LABEL);
+    return (
+      <DateWiseBarPanel
+        section={section}
+        icon={icon}
+        titleOverride={drillTarget === "demand" ? DEMAND_LABEL : TIME_LABEL}
+        onBackToParent={() => setDrillTarget(null)}
+        panelId={panelId}
+        selectedPanel={selectedPanel}
+        onSelectPanel={onSelectPanel}
+      />
+    );
+  }
+
+  return (
+    <GlassPanel
+      sx={{ p: 3 }}
+      selected={selectedPanel === panelId}
+      onClick={() => onSelectPanel?.(panelId)}
+    >
+      <PanelHeader
+        icon={icon}
+        title={totalTrendSection?.title || "Total Deposits"}
+        action={
+          trend.enabled && (
+            <TrendRangeControl
+              range={trend.range}
+              loading={trend.loading}
+              onApply={trend.applyRange}
+              onReset={trend.reset}
+            />
+          )
+        }
+      />
+      {trend.error && (
+        <Typography role="alert" sx={{ color: "error.main", fontSize: 12 }}>
+          {trend.error}
+        </Typography>
+      )}
+
+      {hasData ? (
+        <Box
+          sx={{
+            width: "100%",
+            height: 240,
+            "& svg:focus, & svg *:focus": { outline: "none" },
+          }}
+        >
+          <ResponsiveContainer>
+            <ComposedChart
+              data={rows}
+              margin={{ top: 20, right: 8, left: -4, bottom: 6 }}
+              barCategoryGap="30%"
+              barGap={2}
+            >
+              <CartesianGrid
+                vertical={false}
+                stroke={gridStrokeColor}
+                strokeDasharray="3 5"
+              />
+              <XAxis
+                dataKey="date"
+                tick={{ fontSize: 10, fill: theme.palette.text.secondary }}
+                axisLine={{ stroke: gridStrokeColor }}
+                tickLine={false}
+                interval={0}
+                height={30}
+              />
+              <YAxis
+                yAxisId="left"
+                tick={{ fontSize: 11, fill: theme.palette.text.secondary }}
+                axisLine={false}
+                tickLine={false}
+                width={32}
+              />
+              <YAxis
+                yAxisId="right"
+                orientation="right"
+                tick={{ fontSize: 12, fill: "#F04B0A", fontWeight: 500 }}
+                axisLine={false}
+                tickLine={false}
+                width={36}
+              />
+              <Tooltip
+                cursor={{ fill: alpha(theme.palette.text.primary, 0.05) }}
+                content={(props) => <TotalTooltip {...props} theme={theme} />}
+              />
+              <Bar
+                yAxisId="left"
+                dataKey={DEMAND_LABEL}
+                fill={DEMAND_COLOR}
+                radius={[4, 4, 0, 0]}
+                maxBarSize={26}
+                cursor="pointer"
+                onClick={() => setDrillTarget("demand")}
+              />
+              <Bar
+                yAxisId="left"
+                dataKey={TIME_LABEL}
+                fill={TIME_COLOR}
+                radius={[4, 4, 0, 0]}
+                maxBarSize={26}
+                cursor="pointer"
+                onClick={() => setDrillTarget("time")}
+              />
+              <Line
+                yAxisId="right"
+                type="monotone"
+                dataKey="Total"
+                stroke={TOTAL_LINE_COLOR}
+                strokeWidth={2}
+                dot={{ r: 3, fill: TOTAL_LINE_COLOR, strokeWidth: 0 }}
+                isAnimationActive={false}
+              />
+            </ComposedChart>
+          </ResponsiveContainer>
+        </Box>
+      ) : (
+        <Typography sx={{ ...textSecondarySx, fontSize: 12.5 }}>
+          No data available.
+        </Typography>
+      )}
+
+      <Stack direction="row" spacing={2} sx={{ mt: 1.5 }}>
+        <LegendItem color={DEMAND_COLOR} label={DEMAND_LABEL} />
+        <LegendItem color={TIME_COLOR} label={TIME_LABEL} />
+        <LegendItem color={TOTAL_LINE_COLOR} label="Total (right axis)" />
+      </Stack>
+    </GlassPanel>
+  );
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+/* ---------------------------------------------------------------------- */
+/*  DepositsLoansDashboard.jsx — root component                            */
+/*  Purely presentational. Static data comes from `data`; all trend data   */
+/*  comes from `trendSections` (/DS/dashboard/trend-data via trendApi.js)  */
+/*  and all forecast data from `forecastSections`                          */
+/*  (/DS/dashboard/forecast-data via forecastApi.js).                      */
+/*  - Overview: welcome + element search + KPI card slider (DashboardOverview).*/
+/*  - Demand/Time Deposits: bubble charts, most recent date only.         */
+/*  - Loan Distribution: DateWiseBarPanel (unchanged).                    */
+/*  - Total Deposits: Demand vs Time bars + Total line, full row.         */
+/*  - Deposits / Loans Forecast: previous days + forecast line charts.    */
+/*  - CASA Trend chart removed (CASA gauge stays).                        */
+/* ---------------------------------------------------------------------- */
+
+import React, { useMemo, useRef, useState } from "react";
+import { Box, Stack, Typography } from "@mui/material";
+import AccountBalanceRoundedIcon from "@mui/icons-material/AccountBalanceRounded";
+import AccountBalanceWalletRoundedIcon from "@mui/icons-material/AccountBalanceWalletRounded";
+import DescriptionRoundedIcon from "@mui/icons-material/DescriptionRounded";
+import TrendingUpRoundedIcon from "@mui/icons-material/TrendingUpRounded";
+import ShowChartRoundedIcon from "@mui/icons-material/ShowChartRounded";
+import {
+  DashboardScrollbarStyles,
+  textPrimarySx,
+  textSecondarySx,
+} from "./Common";
+import HeatTreeWithDate from "./HeatTreeWithDate";
+import Gauge from "./Gauge";
+import DateWiseBarPanel from "./DateWiseBarPanel";
+import TrendBubbleChart from "./TrendBubbleChart";
+import TotalDepositsTrendPanel from "./TotalDepositsTrendPanel";
+import CasaTrendPanel from "./CasaTrendPanel";
+import ForecastChartPanel from "./ForecastChartPanel";
+import DashboardOverview from "./DashboardOverview";
+import SearchTarget from "./SearchTarget";
+import useTrendByRange from "./useTrendByRange";
+import TrendRangeControl from "./TrendRangeControl";
+import { buildPanelSearchItems } from "./dashboardSearch";
+
+const DEMAND_COLOR = "#2a78d6";
+const TIME_COLOR = "#6250d6";
+const LOANS_COLOR = "#1f9d8b";
+
+/** Page title/subtitle (currently not rendered — see below). */
+function DashboardHeader({ config }) {
+  return (
+    <Stack
+      direction={{ xs: "column", lg: "row" }}
+      alignItems={{ xs: "flex-start", lg: "center" }}
+      justifyContent="space-between"
+      spacing={2}
+      sx={{ px: 0.5 }}
+    >
+      <Box>
+        <Typography
+          sx={{
+            ...textPrimarySx,
+            fontSize: { xs: 20, md: 24 },
+            fontWeight: 700,
+          }}
+        >
+          {config.title}
+        </Typography>
+        {config.subtitle && (
+          <Typography sx={{ ...textSecondarySx, fontSize: 13, mt: 0.25 }}>
+            {config.subtitle}
+          </Typography>
+        )}
+      </Box>
+    </Stack>
+  );
+}
+
+/** First section matching any of the given keys — supports both new API
+ * keys ("loans", "totalDeposits") and old ones ("loansBreakdown"). */
+function trendSection(trendSections, ...keys) {
+  for (const key of keys) {
+    const found = trendSections?.find((s) => s.key === key);
+    if (found) return found;
+  }
+  return undefined;
+}
+
+function LoanTrendPanel({ section, ...panelProps }) {
+  const trend = useTrendByRange(section);
+  return (
+    <DateWiseBarPanel
+      {...panelProps}
+      section={trend.section}
+      notice={trend.error}
+      headerAction={
+        trend.enabled && (
+          <TrendRangeControl
+            range={trend.range}
+            loading={trend.loading}
+            onApply={trend.applyRange}
+            onReset={trend.reset}
+          />
+        )
+      }
+    />
+  );
+}
+
+export default function DepositsLoansDashboard({
+  data,
+  trendSections,
+  forecastSections,
+  forecastLoading = false,
+}) {
+  const [selectedPanel, setSelectedPanel] = useState(null);
+
+  // Root element the header search field scans for text.
+  const searchRootRef = useRef(null);
+
+  // Hooks stay above the `!data` early return (rules of hooks).
+  const depositSeries = useMemo(
+    () => [
+      {
+        name: "Demand Deposits",
+        color: DEMAND_COLOR,
+        trendSection: trendSection(trendSections, "demandDeposits"),
+        forecastSection: trendSection(forecastSections, "demandDeposits"),
+      },
+      {
+        name: "Time Deposits",
+        color: TIME_COLOR,
+        trendSection: trendSection(trendSections, "timeDeposits"),
+        forecastSection: trendSection(forecastSections, "timeDeposits"),
+      },
+    ],
+    [trendSections, forecastSections],
+  );
+
+  const loanSeries = useMemo(
+    () => [
+      {
+        name: "Loans",
+        color: LOANS_COLOR,
+        trendSection: trendSection(
+          trendSections,
+          "loanTrends",
+          "loans",
+          "loansBreakdown",
+        ),
+        forecastSection: trendSection(
+          forecastSections,
+          "loanTrends",
+          "loans",
+          "loansBreakdown",
+        ),
+      },
+    ],
+    [trendSections, forecastSections],
+  );
+
+  // Panels the header search can jump to (ids match the <SearchTarget>s below).
+  const panelSearchItems = useMemo(
+    () => buildPanelSearchItems({ data, trendSections }),
+    [data, trendSections],
+  );
+
+  if (!data) return null;
+
+  return (
+    <Box
+      ref={searchRootRef}
+      sx={{
+        display: "flex",
+        flexDirection: "column",
+        gap: 2.5,
+        minHeight: "90vh",
+      }}
+    >
+      <DashboardScrollbarStyles />
+      {/* <DashboardHeader config={data.header} /> */}
+
+      <DashboardOverview
+        trendSections={trendSections}
+        forecastSections={forecastSections}
+        casaPercent={data.casaGauge?.value}
+        casaBands={data.casaGauge?.bands}
+        panelSearchItems={panelSearchItems}
+        searchRootRef={searchRootRef}
+      />
+
+      <Box
+        sx={{
+          display: "grid",
+          gridTemplateColumns: { xs: "1fr", md: "3fr 2fr" },
+          gap: 2.5,
+        }}
+      >
+        <SearchTarget id="deposits-composition">
+          <HeatTreeWithDate
+            config={data.depositsComposition}
+            icon={AccountBalanceRoundedIcon}
+            gradientDark="#4f0e68"
+            gradientLight="#ea80ff"
+            shareLabel="of deposits"
+            panelId="deposits-treemap"
+            selectedPanel={selectedPanel}
+            onSelectPanel={setSelectedPanel}
+          />
+        </SearchTarget>
+        <SearchTarget id="loans-composition">
+          <HeatTreeWithDate
+            config={data.loansComposition}
+            icon={AccountBalanceWalletRoundedIcon}
+            gradientDark="#086083"
+            gradientLight="#9ee7fd"
+            shareLabel="of loans"
+            panelId="loans-treemap"
+            selectedPanel={selectedPanel}
+            onSelectPanel={setSelectedPanel}
+          />
+        </SearchTarget>
+      </Box>
+
+      <Box
+        sx={{
+          display: "grid",
+          gridTemplateColumns: { xs: "1fr", md: "3fr 1fr" },
+          gap: 2.5,
+        }}
+      >
+        <SearchTarget id="loan-distribution">
+          <LoanTrendPanel
+            icon={TrendingUpRoundedIcon}
+            section={trendSection(
+              trendSections,
+              "loanTrends",
+              "loans",
+              "loansBreakdown",
+            )}
+            panelId="loan-distribution-bar"
+            selectedPanel={selectedPanel}
+            onSelectPanel={setSelectedPanel}
+          />
+        </SearchTarget>
+        <SearchTarget id="casa-gauge">
+          <Gauge
+            config={data.casaGauge}
+            panelId="casa-gauge"
+            selectedPanel={selectedPanel}
+            onSelectPanel={setSelectedPanel}
+          />
+        </SearchTarget>
+      </Box>
+
+      <Box
+        sx={{
+          display: "grid",
+          gridTemplateColumns: { xs: "1fr", md: "1fr 1fr" },
+          gap: 2.5,
+        }}
+      >
+        <SearchTarget id="demand-deposits-panel">
+          <TrendBubbleChart
+            icon={DescriptionRoundedIcon}
+            section={trendSection(trendSections, "demandDeposits")}
+            panelId="demand-deposits-bar"
+            selectedPanel={selectedPanel}
+            onSelectPanel={setSelectedPanel}
+          />
+        </SearchTarget>
+        <SearchTarget id="time-deposits-panel">
+          <TrendBubbleChart
+            icon={DescriptionRoundedIcon}
+            section={trendSection(trendSections, "timeDeposits")}
+            panelId="term-deposits-bar"
+            selectedPanel={selectedPanel}
+            onSelectPanel={setSelectedPanel}
+          />
+        </SearchTarget>
+      </Box>
+
+      <Box
+        sx={{
+          display: "grid",
+          gridTemplateColumns: { xs: "1fr", md: "2fr 1fr" },
+          gap: 2.5,
+        }}
+      >
+        <SearchTarget id="total-deposits-trend">
+          <TotalDepositsTrendPanel
+            icon={ShowChartRoundedIcon}
+            totalTrendSection={trendSection(
+              trendSections,
+              "totalDeposits",
+              "totaldeposittrend",
+            )}
+            demandSection={trendSection(trendSections, "demandDeposits")}
+            timeSection={trendSection(trendSections, "timeDeposits")}
+            panelId="total-deposits-trend"
+            selectedPanel={selectedPanel}
+            onSelectPanel={setSelectedPanel}
+          />
+        </SearchTarget>
+        <SearchTarget id="casa-trend">
+          <CasaTrendPanel
+            section={trendSection(trendSections, "casaRatioTrends")}
+            panelId="casa-trend"
+            selectedPanel={selectedPanel}
+            onSelectPanel={setSelectedPanel}
+          />
+        </SearchTarget>
+      </Box>
+
+      <Box
+        sx={{
+          display: "grid",
+          gridTemplateColumns: { xs: "1fr", md: "1fr 1fr" },
+          gap: 2.5,
+        }}
+      >
+        <SearchTarget id="deposits-forecast">
+          <ForecastChartPanel
+            icon={TrendingUpRoundedIcon}
+            title="Deposits Forecast"
+            subtitle="Previous days (solid) and forecast (dashed) — total value"
+            series={depositSeries}
+            loading={forecastLoading}
+            panelId="deposits-forecast"
+            selectedPanel={selectedPanel}
+            onSelectPanel={setSelectedPanel}
+          />
+        </SearchTarget>
+        <SearchTarget id="loans-forecast">
+          <ForecastChartPanel
+            icon={TrendingUpRoundedIcon}
+            title="Loans Forecast"
+            subtitle="Previous days (solid) and forecast (dashed) — total value"
+            series={loanSeries}
+            loading={forecastLoading}
+            panelId="loans-forecast"
+            selectedPanel={selectedPanel}
+            onSelectPanel={setSelectedPanel}
+          />
+        </SearchTarget>
+      </Box>
+    </Box>
+  );
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+/* trendByDate.js — POST /DS/dashboard/dashboard-trends-data-by-date */
+import { parseTrendDate } from "./Utils";
+import { formatApiDate, startOfDay } from "./dashboardByDate";
+import { mapTrendDataToSections } from "./trendApi";
+
+export const TREND_BY_DATE_ENDPOINT =
+  "/DS/dashboard/dashboard-trends-data-by-date";
+export const MAX_RANGE_DAYS = 7;
+const TIMEOUT_MS = 30000;
+
+/** Error whose message is safe to show to the user. */
+class TrendError extends Error {}
+
+/** Days in the range, counting both ends. */
+export const rangeLength = (from, to) =>
+  Math.round((startOfDay(to) - startOfDay(from)) / 86400000) + 1;
+
+/** "yyyy-mm-dd" (date input value) -> local Date, or null. */
+export function parseInputDate(value) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
+  const date = parseTrendDate(value);
+  // Rejects overflow (31-02) and half-typed years (0002).
+  if (!date || date.getFullYear() < 2000) return null;
+  return Number(value.slice(8)) === date.getDate() ? date : null;
+}
+
+/** Returns an error message, or null when the range is valid. */
+export function validateRange(from, to) {
+  if (!from || !to) return "Select both From and To dates.";
+  if (startOfDay(from) > startOfDay(to))
+    return "From date can't be after To date.";
+  if (startOfDay(to) > startOfDay(new Date()))
+    return "Future dates aren't allowed.";
+  if (rangeLength(from, to) > MAX_RANGE_DAYS)
+    return `Select at most ${MAX_RANGE_DAYS} days.`;
+  return null;
+}
+
+function withTimeout(promise) {
+  let timer;
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(
+      () => reject(new TrendError("The request timed out. Please try again.")),
+      TIMEOUT_MS,
+    );
+  });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
+
+export function trendErrorMessage(err) {
+  if (err instanceof TrendError) return err.message;
+  if (typeof navigator !== "undefined" && navigator.onLine === false)
+    return "You're offline. Check your connection and try again.";
+  const status = err?.response?.status;
+  if (status === 401) return "Your session has expired. Please sign in again.";
+  if (status === 403) return "You don't have permission to view this data.";
+  if (status === 404) return "Trend service not found.";
+  if (status >= 500) return "Server error. Please try again later.";
+  return (
+    err?.response?.data?.message ||
+    "Couldn't load data. Check your connection and try again."
+  );
+}
+
+/** Fetches one trend section (by id) for a date range. Throws on any failure. */
+export async function fetchTrendByRange(callApi, { id, from, to }) {
+  const invalid = validateRange(from, to);
+  if (invalid) throw new TrendError(invalid);
+
+  // Same callApi(url, body, method) order as fetchSectionByDate.
+  const response = await withTimeout(
+    callApi(
+      TREND_BY_DATE_ENDPOINT,
+      { id, fromDate: formatApiDate(from), toDate: formatApiDate(to) },
+      "POST",
+    ),
+  );
+
+  // Accept an axios response or an already-unwrapped body.
+  const body =
+    typeof response?.success === "boolean" ? response : response?.data;
+  if (!body) throw new TrendError("No response from the server.");
+  if (body.success === false)
+    throw new TrendError(body.message || "The server couldn't load this range.");
+
+  const section = mapTrendDataToSections(body.data).find((s) => s.id === id);
+  if (!section?.products.length || !section.data.length)
+    throw new TrendError("No data found for the selected range.");
+  return section;
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+/* useTrendByRange.js — swaps a panel's default trend section for a picked range. */
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import useApi from "../../hooks/useApi"; // adjust path to match your project structure
+import { fetchTrendByRange, trendErrorMessage } from "./trendByDate";
+
+export default function useTrendByRange(baseSection) {
+  const { callApi } = useApi();
+  const id = Number.isFinite(baseSection?.id) ? baseSection.id : null;
+
+  const [result, setResult] = useState(null); // { range, section } on screen
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(null);
+  const requestRef = useRef(0); // ignores stale responses
+
+  // Invalidate any in-flight request on unmount.
+  useEffect(
+    () => () => {
+      requestRef.current += 1;
+    },
+    [],
+  );
+
+  const applyRange = useCallback(
+    async (from, to) => {
+      if (id === null) return;
+      requestRef.current += 1;
+      const requestId = requestRef.current;
+      setLoading(true);
+      setError(null);
+      try {
+        const section = await fetchTrendByRange(callApi, { id, from, to });
+        if (requestId !== requestRef.current) return;
+        setResult({ range: { from, to }, section });
+      } catch (err) {
+        // The previous chart stays on screen.
+        if (requestId === requestRef.current) setError(trendErrorMessage(err));
+      } finally {
+        if (requestId === requestRef.current) setLoading(false);
+      }
+    },
+    [callApi, id],
+  );
+
+  const reset = useCallback(() => {
+    requestRef.current += 1;
+    setResult(null);
+    setError(null);
+    setLoading(false);
+  }, []);
+
+  const section = useMemo(
+    () =>
+      result
+        ? {
+            ...baseSection,
+            products: result.section.products,
+            data: result.section.data,
+          }
+        : baseSection,
+    [baseSection, result],
+  );
+
+  return {
+    section,
+    range: result?.range ?? null,
+    loading,
+    error,
+    enabled: id !== null,
+    applyRange,
+    reset,
+  };
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+/* TrendRangeControl.jsx — From/To picker limited to MAX_RANGE_DAYS. */
+import React, { useState } from "react";
+import {
+  Box,
+  Button,
+  CircularProgress,
+  Popover,
+  Stack,
+  TextField,
+  Typography,
+} from "@mui/material";
+import CalendarMonthRoundedIcon from "@mui/icons-material/CalendarMonthRounded";
+import { addDays, formatApiDate, formatDisplayDate } from "./dashboardByDate";
+import {
+  MAX_RANGE_DAYS,
+  parseInputDate,
+  validateRange,
+} from "./trendByDate";
+
+/** Date -> "yyyy-mm-dd" for <input type="date">. */
+const toInput = (date) => formatApiDate(date).split("-").reverse().join("-");
+
+export default function TrendRangeControl({
+  range,
+  loading,
+  onApply,
+  onReset,
+}) {
+  const [anchorEl, setAnchorEl] = useState(null);
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+
+  const today = toInput(new Date());
+  const fromDate = parseInputDate(from);
+  const toDate = parseInputDate(to);
+  const lastAllowed = fromDate
+    ? toInput(addDays(fromDate, MAX_RANGE_DAYS - 1))
+    : today;
+  const maxTo = lastAllowed < today ? lastAllowed : today;
+  const problem = validateRange(fromDate, toDate);
+
+  const open = (event) => {
+    setFrom(range ? toInput(range.from) : "");
+    setTo(range ? toInput(range.to) : "");
+    setAnchorEl(event.currentTarget);
+  };
+  const close = () => setAnchorEl(null);
+
+  const changeFrom = (value) => {
+    setFrom(value);
+    const start = parseInputDate(value);
+    // Drop a To date that no longer fits the new window.
+    if (start && toDate && validateRange(start, toDate)) setTo("");
+  };
+
+  return (
+    // Panels have their own click handler; don't let clicks reach it.
+    <Box onClick={(event) => event.stopPropagation()}>
+      <Button
+        size="small"
+        variant="outlined"
+        disabled={loading}
+        onClick={open}
+        startIcon={
+          loading ? (
+            <CircularProgress size={14} />
+          ) : (
+            <CalendarMonthRoundedIcon />
+          )
+        }
+        sx={{ textTransform: "none", whiteSpace: "nowrap" }}
+      >
+        {range
+          ? `${formatDisplayDate(range.from)} to ${formatDisplayDate(range.to)}`
+          : "Select range"}
+      </Button>
+
+      <Popover
+        open={Boolean(anchorEl)}
+        anchorEl={anchorEl}
+        onClose={close}
+        anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
+        transformOrigin={{ vertical: "top", horizontal: "right" }}
+      >
+        <Stack spacing={1.5} sx={{ p: 2, width: 240 }}>
+          <TextField
+            type="date"
+            size="small"
+            label="From"
+            value={from}
+            onChange={(e) => changeFrom(e.target.value)}
+            InputLabelProps={{ shrink: true }}
+            inputProps={{ max: today }}
+          />
+          <TextField
+            type="date"
+            size="small"
+            label="To"
+            value={to}
+            onChange={(e) => setTo(e.target.value)}
+            InputLabelProps={{ shrink: true }}
+            inputProps={{ min: from || undefined, max: maxTo }}
+          />
+          <Typography
+            sx={{
+              fontSize: 11.5,
+              color: from && to && problem ? "error.main" : "text.secondary",
+            }}
+          >
+            {from && to && problem
+              ? problem
+              : `Up to ${MAX_RANGE_DAYS} days.`}
+          </Typography>
+          <Stack direction="row" spacing={1} justifyContent="flex-end">
+            {range && (
+              <Button
+                size="small"
+                onClick={() => {
+                  close();
+                  onReset();
+                }}
+              >
+                Reset
+              </Button>
+            )}
+            <Button size="small" onClick={close}>
+              Cancel
+            </Button>
+            <Button
+              size="small"
+              variant="contained"
+              disabled={Boolean(problem)}
+              onClick={() => {
+                close();
+                onApply(fromDate, toDate);
+              }}
+            >
+              Apply
+            </Button>
+          </Stack>
+        </Stack>
+      </Popover>
+    </Box>
+  );
+}
 
