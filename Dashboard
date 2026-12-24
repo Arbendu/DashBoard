@@ -210,6 +210,9 @@ export default function BarChart({ data, onBarClick }) {
 
 
 
+
+
+
 /* ---------------------------------------------------------------------- */
 /*  BarPanel.jsx                                                           */
 /*  REUSABLE: one panel type, used for every bar-chart section in the      */
@@ -400,6 +403,12 @@ export default function BarPanel({
     </GlassPanel>
   );
 }
+
+
+
+
+
+
 
 
 
@@ -612,6 +621,9 @@ export default function BiaxialLineChart({ data }) {
 
 
 
+
+
+
 /* ---------------------------------------------------------------------- */
 /*  CasaTrendChart.jsx                                                     */
 /*  A view-only (no click interaction anywhere) filled area + line chart   */
@@ -798,6 +810,7 @@ export default function CasaTrendChart({
     </GlassPanel>
   );
 }
+
 
 
 
@@ -1020,7 +1033,14 @@ export const RADIUS = { lg: "20px", md: "16px", sm: "12px" };
  * Props: selected (bool, reserved for a click-to-highlight state),
  *        onClick (fn, makes the whole panel clickable), sx (overrides). */
 
-export function GlassPanel({ children, sx, selected, onClick, clickable = false, ...props }) {
+export function GlassPanel({
+  children,
+  sx,
+  selected,
+  onClick,
+  clickable = false,
+  ...props
+}) {
   const theme = useTheme();
 
   return (
@@ -1054,7 +1074,13 @@ export function GlassPanel({ children, sx, selected, onClick, clickable = false,
  * Icon chip + title + right-aligned action slot, used by every panel.
  * Props: icon (MUI icon component), title (string), action (node), iconColor. */
 
-export function PanelHeader({ icon: Icon, title, action, iconColor }) {
+export function PanelHeader({
+  icon: Icon,
+  title,
+  subtitle,
+  action,
+  iconColor,
+}) {
   const theme = useTheme();
   const color = iconColor || theme.palette.primary.main;
 
@@ -1085,16 +1111,23 @@ export function PanelHeader({ icon: Icon, title, action, iconColor }) {
             <Icon sx={{ fontSize: 19 }} />
           </Box>
         )}
-        <Typography
-          sx={{
-            ...textPrimarySx,
-            fontWeight: 700,
-            fontSize: 15,
-            letterSpacing: 0.1,
-          }}
-        >
-          {title}
-        </Typography>
+        <Stack direction="column" spacing={-0.3}>
+          <Typography
+            sx={{
+              ...textPrimarySx,
+              fontWeight: 700,
+              fontSize: 15,
+              letterSpacing: 0.1,
+            }}
+          >
+            {title}
+          </Typography>
+          {subtitle && (
+            <Typography sx={{ ...textSecondarySx, fontSize: 11 }}>
+              {subtitle}
+            </Typography>
+          )}
+        </Stack>
       </Stack>
       {action}
     </Stack>
@@ -1225,7 +1258,6 @@ export function BackButton({ onBack }) {
   );
 }
 
-
 /* ---- DashboardScrollbarStyles ---------------------------------------------
  * Custom page & container scrollbar matching the glassmorphic banking theme.
  * Scoped to the dashboard lifecycle — cleans up automatically on unmount. */
@@ -1273,6 +1305,121 @@ export function DashboardScrollbarStyles() {
     />
   );
 }
+
+
+
+
+
+
+
+
+
+
+/* ---------------------------------------------------------------------- */
+/*  dashboardByDate.js                                                     */
+/*  POST /DS/dashboard/dashboard-data-by-date — endpoint path, the request */
+/*  itself, and the small date helpers the heatmap date picker shares.     */
+/*                                                                         */
+/*  Request:  { id: <section id>, date: "DD-MM-YYYY" }                     */
+/*  Response: { data: { staticDashboardData: { YSA: { <key>: {            */
+/*              id, key, title, data: [...] } } } } }                      */
+/*  i.e. ONE section in the same shape as /dashboard-data, for that date.  */
+/*                                                                         */
+/*  `callApi` is the function returned by the project's `useApi()` hook.   */
+/*  The single call that depends on its signature is marked below — it is  */
+/*  the only line to change if your useApi expects different arguments.    */
+/* ---------------------------------------------------------------------- */
+
+export const DASHBOARD_BY_DATE_ENDPOINT =
+  "/DS/dashboard/dashboard-static-data-by-date";
+
+/* ---- date helpers ---------------------------------------------------------- */
+
+const MONTHS_SHORT = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+];
+
+const pad2 = (n) => String(n).padStart(2, "0");
+
+/** Local midnight of the given date (drops the time part). */
+export const startOfDay = (date) =>
+  new Date(date.getFullYear(), date.getMonth(), date.getDate());
+
+export const addDays = (date, amount) =>
+  new Date(date.getFullYear(), date.getMonth(), date.getDate() + amount);
+
+export const isSameDay = (a, b) =>
+  a.getFullYear() === b.getFullYear() &&
+  a.getMonth() === b.getMonth() &&
+  a.getDate() === b.getDate();
+
+/** "16-12-2026" — the format the API expects. */
+export const formatApiDate = (date) =>
+  `${pad2(date.getDate())}-${pad2(date.getMonth() + 1)}-${date.getFullYear()}`;
+
+/** "16-Dec-2026" — the format shown to the user. Month names are fixed (not
+ * locale-dependent) so the label is identical in every browser. */
+export const formatDisplayDate = (date) =>
+  `${pad2(date.getDate())}-${MONTHS_SHORT[date.getMonth()]}-${date.getFullYear()}`;
+
+/* ---- request ----------------------------------------------------------------- */
+
+/**
+ * Fetches one dashboard section for one date.
+ * @param callApi  the function from `useApi()`
+ * @param id       the section's `id` from /dashboard-data (e.g. 2 = deposits)
+ * @param date     a Date
+ * @returns the raw section object from the response (see mapCompositionSection)
+ * @throws if the request fails or the response holds no section with that id
+ */
+export async function fetchSectionByDate(callApi, { id, date }) {
+  // ⚠ Depends on your useApi signature: assumed callApi(url, method, body)
+  // resolving with the axios response (or with the response body).
+  const response = await callApi(
+    DASHBOARD_BY_DATE_ENDPOINT,
+    {
+      id,
+      date: formatApiDate(date),
+    },
+    "POST",
+  );
+
+  // Accept both an axios response ({ data: body }) and an already-unwrapped body.
+  const body = response?.data?.staticDashboardData ? response.data : response;
+
+  if (body?.success === false) {
+    throw new Error(body.message || "The server could not load this date");
+  }
+
+  const container = body?.staticDashboardData;
+  const branch =
+    container?.YSA ??
+    Object.values(container ?? {}).find((v) => v && typeof v === "object");
+
+  const section =
+    branch && typeof branch === "object"
+      ? Object.values(branch).find(
+          (s) => s && typeof s === "object" && s.id === id,
+        )
+      : undefined;
+
+  if (!section) throw new Error("No data returned for the selected date");
+  return section;
+}
+
+
+
 
 
 
@@ -1459,6 +1606,7 @@ export default function DashboardOverview({
           <KpiStatCard
             key={card.id}
             label={card.label}
+            subtitle={card.subtitle}
             value={card.value}
             valueGroup={card.valueGroup}
             type={card.type}
@@ -1474,6 +1622,8 @@ export default function DashboardOverview({
     </GlassPanel>
   );
 }
+
+
 
 
 
@@ -1647,6 +1797,8 @@ export default function DashboardPage() {
 
 
 
+
+
 /* ---------------------------------------------------------------------- */
 /*  dashboardSearch.js                                                     */
 /*  Logic behind the dashboard search box. The search finds dashboard      */
@@ -1751,7 +1903,12 @@ function findSection(sections, ...keys) {
 export function buildPanelSearchItems({ data, trendSections }) {
   if (!data) return [];
 
-  const loans = findSection(trendSections, "loans", "loansBreakdown");
+  const loans = findSection(
+    trendSections,
+    "loanTrends",
+    "loans",
+    "loansBreakdown",
+  );
   const demand = findSection(trendSections, "demandDeposits");
   const time = findSection(trendSections, "timeDeposits");
   const total = findSection(
@@ -1825,6 +1982,7 @@ export function buildPanelSearchItems({ data, trendSections }) {
     },
   ];
 }
+
 
 
 
@@ -2021,6 +2179,8 @@ export default function DashboardSearchField({ items, onSelect }) {
     />
   );
 }
+
+
 
 
 
@@ -2749,6 +2909,9 @@ export default function DateWiseBarPanel({
 
 
 
+
+
+
 /* ---------------------------------------------------------------------- */
 /*  DepositsLoansDashboard.jsx — root component                            */
 /*  Purely presentational. Static data comes from `data`; all trend data   */
@@ -2775,7 +2938,7 @@ import {
   textPrimarySx,
   textSecondarySx,
 } from "./Common";
-import HeatTree from "./HeatTree";
+import HeatTreeWithDate from "./HeatTreeWithDate";
 import Gauge from "./Gauge";
 import DateWiseBarPanel from "./DateWiseBarPanel";
 import TrendBubbleChart from "./TrendBubbleChart";
@@ -2865,9 +3028,15 @@ export default function DepositsLoansDashboard({
       {
         name: "Loans",
         color: LOANS_COLOR,
-        trendSection: trendSection(trendSections, "loans", "loansBreakdown"),
+        trendSection: trendSection(
+          trendSections,
+          "loanTrends",
+          "loans",
+          "loansBreakdown",
+        ),
         forecastSection: trendSection(
           forecastSections,
+          "loanTrends",
           "loans",
           "loansBreakdown",
         ),
@@ -2914,7 +3083,7 @@ export default function DepositsLoansDashboard({
         }}
       >
         <SearchTarget id="deposits-composition">
-          <HeatTree
+          <HeatTreeWithDate
             config={data.depositsComposition}
             icon={AccountBalanceRoundedIcon}
             gradientDark="#4f0e68"
@@ -2926,7 +3095,7 @@ export default function DepositsLoansDashboard({
           />
         </SearchTarget>
         <SearchTarget id="loans-composition">
-          <HeatTree
+          <HeatTreeWithDate
             config={data.loansComposition}
             icon={AccountBalanceWalletRoundedIcon}
             gradientDark="#086083"
@@ -2949,7 +3118,12 @@ export default function DepositsLoansDashboard({
         <SearchTarget id="loan-distribution">
           <DateWiseBarPanel
             icon={TrendingUpRoundedIcon}
-            section={trendSection(trendSections, "loans", "loansBreakdown")}
+            section={trendSection(
+              trendSections,
+              "loanTrends",
+              "loans",
+              "loansBreakdown",
+            )}
             panelId="loan-distribution-bar"
             selectedPanel={selectedPanel}
             onSelectPanel={setSelectedPanel}
@@ -3059,6 +3233,8 @@ export default function DepositsLoansDashboard({
     </Box>
   );
 }
+
+
 
 
 
@@ -3192,6 +3368,8 @@ export function buildForecastChartData(series) {
     hasForecast,
   };
 }
+
+
 
 
 
@@ -3520,6 +3698,8 @@ export default function ForecastChartPanel({
 
 
 
+
+
 /* ---------------------------------------------------------------------- */
 /*  Gauge.jsx                                                              */
 /*  Semi-donut gauge with a value-driven needle, used for the CASA Ratio.  */
@@ -3756,33 +3936,381 @@ export default function Gauge({
 
 
 
+
+
+
+
+
+/* ---------------------------------------------------------------------- */
+/*  HeatmapDateControl.jsx                                                 */
+/*  Header controls for the Deposits / Loans heatmaps:                     */
+/*    [ Yesterday ]  [ 📅 16-Dec-2026 ▾ ]                                  */
+/*  - "Yesterday" is a one-click toggle: on = yesterday's data, off =      */
+/*    back to today (there is no "Today" chip — today is the default).     */
+/*  - The date button opens a small calendar popover with Cancel and       */
+/*    Apply Date. Future dates can't be picked. Choosing today applies the */
+/*    default data.                                                        */
+/*  Presentational: it reports the choice via onChange(Date | null) and    */
+/*  knows nothing about APIs (see useHeatmapByDate.js).                    */
+/* ---------------------------------------------------------------------- */
+
+import React, { useState } from "react";
+import {
+  Box,
+  Button,
+  ButtonBase,
+  CircularProgress,
+  IconButton,
+  Popover,
+  Stack,
+  Typography,
+} from "@mui/material";
+import { alpha, useTheme } from "@mui/material/styles";
+import CalendarMonthRoundedIcon from "@mui/icons-material/CalendarMonthRounded";
+import KeyboardArrowDownRoundedIcon from "@mui/icons-material/KeyboardArrowDownRounded";
+import ChevronLeftRoundedIcon from "@mui/icons-material/ChevronLeftRounded";
+import ChevronRightRoundedIcon from "@mui/icons-material/ChevronRightRounded";
+import { glass } from "../../theme/themePrimitives"; // adjust path to match your project structure
+import { RADIUS } from "./Common";
+import {
+  addDays,
+  formatDisplayDate,
+  isSameDay,
+  startOfDay,
+} from "./dashboardByDate";
+
+const MONTH_NAMES = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+];
+const WEEKDAYS = ["S", "M", "T", "W", "T", "F", "S"];
+
+const firstOfMonth = (date) => new Date(date.getFullYear(), date.getMonth(), 1);
+
+/** Day cells for one month, padded with nulls so day 1 lands on its weekday
+ * (weeks start on Sunday). */
+function buildMonthCells(viewMonth) {
+  const year = viewMonth.getFullYear();
+  const month = viewMonth.getMonth();
+  const leading = new Date(year, month, 1).getDay();
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  return [
+    ...Array(leading).fill(null),
+    ...Array.from(
+      { length: daysInMonth },
+      (_, i) => new Date(year, month, i + 1),
+    ),
+  ];
+}
+
+/** Pill look shared by the Yesterday chip and the date button — same glass
+ * recipe as MiniSelect, with a primary tint when `active`. */
+const pillSx = (theme, active) => ({
+  textTransform: "none",
+  minWidth: 0,
+  px: 1.5,
+  py: 0.6,
+  fontSize: 13,
+  fontWeight: 600,
+  whiteSpace: "nowrap",
+  color: "text.primary",
+  borderRadius: RADIUS.sm,
+  background: active
+    ? alpha(theme.palette.primary.main, 0.14)
+    : glass.panel(0.5),
+  backdropFilter: "blur(12px) saturate(160%)",
+  border: `1px solid ${
+    active ? alpha(theme.palette.primary.main, 0.5) : glass.border
+  }`,
+  "&:hover": {
+    background: active
+      ? alpha(theme.palette.primary.main, 0.2)
+      : glass.panel(0.7),
+  },
+});
+
+/**
+ * Props:
+ *  - date: Date | null — the date being shown (null = default/today).
+ *  - onChange(Date | null): the user's choice.
+ *  - loading: a request is running (controls lock, spinner shows).
+ */
+export default function HeatmapDateControl({
+  date,
+  onChange,
+  loading = false,
+}) {
+  const theme = useTheme();
+  const today = startOfDay(new Date());
+  const yesterday = addDays(today, -1);
+
+  const shownDate = date ?? today;
+  const yesterdayActive = Boolean(date && isSameDay(date, yesterday));
+
+  const [anchorEl, setAnchorEl] = useState(null);
+  const [draft, setDraft] = useState(shownDate); // date highlighted in the calendar
+  const [viewMonth, setViewMonth] = useState(firstOfMonth(shownDate));
+
+  const open = Boolean(anchorEl);
+  const canGoNext =
+    viewMonth.getFullYear() < today.getFullYear() ||
+    (viewMonth.getFullYear() === today.getFullYear() &&
+      viewMonth.getMonth() < today.getMonth());
+
+  const openCalendar = (event) => {
+    setDraft(shownDate);
+    setViewMonth(firstOfMonth(shownDate));
+    setAnchorEl(event.currentTarget);
+  };
+  const closeCalendar = () => setAnchorEl(null);
+
+  const applyDraft = () => {
+    closeCalendar();
+    onChange(draft);
+  };
+
+  const shiftMonth = (amount) =>
+    setViewMonth((m) => new Date(m.getFullYear(), m.getMonth() + amount, 1));
+
+  return (
+    // The panel itself has a click handler — keep clicks here from reaching it.
+    <Stack
+      direction="row"
+      spacing={1}
+      alignItems="center"
+      onClick={(event) => event.stopPropagation()}
+    >
+      <Button
+        disabled={loading}
+        aria-pressed={yesterdayActive}
+        onClick={() => onChange(yesterdayActive ? null : yesterday)}
+        sx={pillSx(theme, yesterdayActive)}
+      >
+        Yesterday
+      </Button>
+
+      <Button
+        disabled={loading}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        onClick={openCalendar}
+        startIcon={
+          loading ? (
+            <CircularProgress size={16} thickness={5} />
+          ) : (
+            <CalendarMonthRoundedIcon sx={{ fontSize: 18 }} />
+          )
+        }
+        endIcon={<KeyboardArrowDownRoundedIcon sx={{ fontSize: 18 }} />}
+        sx={pillSx(theme, true)}
+      >
+        {formatDisplayDate(shownDate)}
+      </Button>
+
+      <Popover
+        open={open}
+        anchorEl={anchorEl}
+        onClose={closeCalendar}
+        anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
+        transformOrigin={{ vertical: "top", horizontal: "right" }}
+      >
+        <Box
+          role="dialog"
+          aria-label="Choose a date"
+          sx={{
+            p: 2,
+            width: 7 * 36 + 32,
+            background: glass.panel(0.6),
+            backdropFilter: "blur(12px) saturate(160%)",
+          }}
+        >
+          <Stack
+            direction="row"
+            alignItems="center"
+            justifyContent="space-between"
+            sx={{ mb: 1 }}
+          >
+            <IconButton
+              size="small"
+              aria-label="Previous month"
+              onClick={() => shiftMonth(-1)}
+            >
+              <ChevronLeftRoundedIcon fontSize="small" />
+            </IconButton>
+            <Typography sx={{ fontSize: 14, fontWeight: 700 }}>
+              {MONTH_NAMES[viewMonth.getMonth()]} {viewMonth.getFullYear()}
+            </Typography>
+            <IconButton
+              size="small"
+              aria-label="Next month"
+              disabled={!canGoNext}
+              onClick={() => shiftMonth(1)}
+            >
+              <ChevronRightRoundedIcon fontSize="small" />
+            </IconButton>
+          </Stack>
+
+          <Box
+            sx={{
+              display: "grid",
+              gridTemplateColumns: "repeat(7, 36px)",
+              rowGap: 0.25,
+              justifyItems: "center",
+            }}
+          >
+            {WEEKDAYS.map((label, i) => (
+              <Typography
+                key={`${label}-${i}`}
+                sx={{
+                  width: 36,
+                  textAlign: "center",
+                  fontSize: 12,
+                  fontWeight: 600,
+                  color: "text.secondary",
+                }}
+              >
+                {label}
+              </Typography>
+            ))}
+
+            {buildMonthCells(viewMonth).map((day, i) => {
+              if (!day)
+                return (
+                  <Box key={`blank-${i}`} sx={{ width: 36, height: 36 }} />
+                );
+              const isFuture = day > today;
+              const isSelected = isSameDay(day, draft);
+              const isToday = isSameDay(day, today);
+              return (
+                <ButtonBase
+                  key={day.getDate()}
+                  disabled={isFuture}
+                  aria-label={formatDisplayDate(day)}
+                  aria-pressed={isSelected}
+                  onClick={() => setDraft(day)}
+                  sx={{
+                    width: 36,
+                    height: 36,
+                    borderRadius: "50%",
+                    fontSize: 13,
+                    fontWeight: isSelected ? 700 : 500,
+                    color: isSelected
+                      ? theme.palette.primary.contrastText
+                      : "text.primary",
+                    bgcolor: isSelected ? "primary.main" : "transparent",
+                    border:
+                      isToday && !isSelected
+                        ? `1px solid ${alpha(theme.palette.primary.main, 0.6)}`
+                        : "1px solid transparent",
+                    opacity: isFuture ? 0.35 : 1,
+                    "&:hover": {
+                      bgcolor: isSelected
+                        ? "primary.main"
+                        : alpha(theme.palette.primary.main, 0.12),
+                    },
+                  }}
+                >
+                  {day.getDate()}
+                </ButtonBase>
+              );
+            })}
+          </Box>
+
+          <Stack
+            direction="row"
+            spacing={1}
+            justifyContent="flex-end"
+            sx={{ mt: 1.5 }}
+          >
+            <Button
+              size="small"
+              onClick={closeCalendar}
+              sx={{ ...pillSx(theme, false), py: 0.5 }}
+            >
+              Cancel
+            </Button>
+            <Button
+              size="small"
+              variant="contained"
+              onClick={applyDraft}
+              sx={{
+                textTransform: "none",
+                fontWeight: 700,
+                fontSize: 13,
+                borderRadius: RADIUS.sm,
+                boxShadow: "none",
+              }}
+            >
+              Apply Date
+            </Button>
+          </Stack>
+        </Box>
+      </Popover>
+    </Stack>
+  );
+}
+
+
+
+
+
+
+
+
+
+
+
 /* ---------------------------------------------------------------------- */
 /*  HeatTree.jsx                                                           */
 /*  A real, area-filling treemap — like the Recharts "Bundle Size          */
 /*  Treemap" reference: rectangles are sized so their AREA is exactly      */
 /*  proportional to value, and together they fill 100% of the space with   */
-/*  no gaps. Bigger value = visibly bigger rectangle; color is a           */
-/*  continuous dark→light gradient tied to the value itself.               */
-/*                                                                          */
+/*  no gaps. Bigger value = visibly bigger rectangle.                      */
+/*                                                                         */
 /*  LAYOUT — `buildTreemap` (utils.js) does the actual math: a recursive   */
-/*  "slice and dice" split (this is the standard treemap algorithm — the   */
-/*  same idea D3/Excel/Power BI treemaps use). It returns each item's box  */
-/*  as { x, y, w, h } in PERCENT of the container, which this component    */
-/*  positions with `position: absolute`.                                  */
-/*                                                                          */
-/*  Small tiles naturally end up too small to show full text — that's      */
-/*  expected treemap behavior (see the reference image: its smallest       */
-/*  cells are just a color swatch, no label at all). This component        */
-/*  scales down to a value-only label, then to no label, as a tile shrinks */
-/*  — it never lets text force a tile wider than its assigned box (that    */
-/*  was the earlier overflow bug — `minWidth: 0` + `overflow: hidden`      */
-/*  below are what actually prevent it, keep both on any tile).            */
+/*  "slice and dice" split (the standard treemap algorithm — the same idea */
+/*  D3/Excel/Power BI treemaps use). It returns each item's box as         */
+/*  { x, y, w, h } in PERCENT of the container, which this component       */
+/*  positions with `position: absolute`.                                   */
+/*                                                                         */
+/*  COLOUR — one colour per panel (gradientDark → gradientLight). Tiles    */
+/*  are spread evenly across that gradient by rank (biggest = darkest), so */
+/*  neighbouring tiles always differ clearly in shade, even when their     */
+/*  amounts are close. The legend uses the same shades.                    */
+/*                                                                         */
+/*  TEXT — tiles show more detail the bigger they are (big: name + amount  */
+/*  + share, medium: name + amount, small: name). Every line is measured   */
+/*  against the tile's real pixel size and is either shown in full or not  */
+/*  shown at all — never cut off. Hovering any tile shows its name,        */
+/*  amount and percentage in a tooltip, so nothing is lost when a tile is  */
+/*  too small for text.                                                    */
+/*                                                                         */
+/*  `minWidth: 0` + `overflow: hidden` on the tile are what stop content   */
+/*  from forcing a tile wider than its assigned box — keep both.           */
 /* ---------------------------------------------------------------------- */
 
-import React, { useMemo, useState } from "react";
-import { Box, Stack, Typography } from "@mui/material";
-import { useTheme } from "@mui/material/styles";
+import React, {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { Box, Popper, Stack, Typography } from "@mui/material";
+import { alpha, useTheme } from "@mui/material/styles";
 import Inventory2RoundedIcon from "@mui/icons-material/Inventory2Rounded";
+import { glass } from "../../theme/themePrimitives"; // adjust path to match your project structure
 import {
   GlassPanel,
   PanelHeader,
@@ -3790,25 +4318,144 @@ import {
   RADIUS,
   textSecondarySx,
 } from "./Common";
+import { mixHex, buildTreemap, formatAmount } from "./Utils";
 import {
-  heatColor,
-  mixHex,
-  getColor,
-  buildTreemap,
-  formatAmount,
-} from "./Utils";
+  AMOUNT_FONT,
+  NAME_FONT,
+  SHARE_FONT,
+  SHARE_TOP_MARGIN,
+  buildShadeMap,
+  clearMeasureCache,
+  planTileText,
+  tierFor,
+} from "./heatTreeLayout";
+
+/* ---- hooks ----------------------------------------------------------------- */
+
+/** Pixel size of an element, kept up to date on resize. */
+function useElementSize() {
+  const ref = useRef(null);
+  const [size, setSize] = useState({ width: 0, height: 0 });
+
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return undefined;
+
+    const update = () => {
+      const { clientWidth: width, clientHeight: height } = el;
+      setSize((prev) =>
+        prev.width === width && prev.height === height
+          ? prev
+          : { width, height },
+      );
+    };
+    update();
+
+    if (typeof ResizeObserver === "undefined") return undefined;
+    const observer = new ResizeObserver(update);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  return [ref, size];
+}
+
+/**
+ * Hover tooltip that follows the cursor. The cursor position lives in a ref
+ * (no re-render on every mouse move); only entering / leaving a tile re-renders.
+ */
+function useTileTooltip() {
+  const positionRef = useRef({ x: 0, y: 0 });
+  const popperRef = useRef(null);
+  const [hovered, setHovered] = useState(null); // { item, color } | null
+
+  const anchorEl = useMemo(
+    () => ({
+      getBoundingClientRect: () =>
+        new DOMRect(positionRef.current.x, positionRef.current.y, 0, 0),
+    }),
+    [],
+  );
+
+  const onHoverStart = useCallback((item, color, event) => {
+    positionRef.current = { x: event.clientX, y: event.clientY };
+    setHovered({ item, color });
+  }, []);
+
+  const onHoverMove = useCallback((event) => {
+    positionRef.current = { x: event.clientX, y: event.clientY };
+    popperRef.current?.update();
+  }, []);
+
+  const onHoverEnd = useCallback(() => setHovered(null), []);
+
+  return {
+    hovered,
+    anchorEl,
+    popperRef,
+    onHoverStart,
+    onHoverMove,
+    onHoverEnd,
+  };
+}
+
+/* ---- tile ------------------------------------------------------------------ */
 
 /** A single treemap cell, positioned by percent within the container. */
-function Tile({ item, x, y, w, h, color, shareLabel, onClick }) {
+const Tile = React.memo(function Tile({
+  item,
+  x,
+  y,
+  w,
+  h,
+  color,
+  shareLabel,
+  frameWidth,
+  frameHeight,
+  fontFamily,
+  fontVersion,
+  onTileClick,
+  onHoverStart,
+  onHoverMove,
+  onHoverEnd,
+}) {
   const theme = useTheme();
   const fg = theme.palette.getContrastText(color);
   const sheen = mixHex(color, "#ffffff", 0.16);
 
-  // Tiny tiles can't fit a name + amount + share line — the reference
-  // treemap just shows a bare color swatch for its smallest cells, so we
-  // follow the same pattern instead of forcing text to overflow.
-  const showFull = w >= 18 && h >= 25;
-  const showValueOnly = !showFull && w >= 7 && h >= 9;
+  const tier = tierFor((w * h) / 100); // tile's share of the treemap area
+  const amount = formatAmount(item.value);
+  const shareText = `${item.share}% ${shareLabel}`;
+
+  // Which lines fit this tile's real pixel size (see heatTreeLayout.js).
+  // `fontVersion` re-runs the measurement once web fonts have loaded.
+  const plan = useMemo(
+    () =>
+      planTileText({
+        width: (w / 100) * frameWidth,
+        height: (h / 100) * frameHeight,
+        tier,
+        name: item.name,
+        amount,
+        shareText,
+        fontFamily,
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [
+      w,
+      h,
+      frameWidth,
+      frameHeight,
+      tier,
+      item.name,
+      amount,
+      shareText,
+      fontFamily,
+      fontVersion,
+    ],
+  );
+
+  const amountFont = AMOUNT_FONT[tier];
 
   return (
     <Box
@@ -3818,85 +4465,158 @@ function Tile({ item, x, y, w, h, color, shareLabel, onClick }) {
         top: `${y}%`,
         width: `${w}%`,
         height: `${h}%`,
-        p: 0.25, // thin gap between tiles, matching the reference's grid look
+        p: 0.25, // thin gap between tiles (planTileText assumes 2px per side)
         boxSizing: "border-box",
       }}
     >
       <Box
-        role={onClick ? "button" : undefined}
-        tabIndex={onClick ? 0 : undefined}
-        onClick={onClick}
+        role={onTileClick ? "button" : "img"}
+        aria-label={`${item.name}: ${amount}, ${shareText}`}
+        tabIndex={onTileClick ? 0 : undefined}
+        onClick={onTileClick ? () => onTileClick(item) : undefined}
+        onMouseEnter={(event) => onHoverStart(item, color, event)}
+        onMouseMove={onHoverMove}
+        onMouseLeave={onHoverEnd}
         sx={{
           width: "100%",
           height: "100%",
-          minWidth: 0, // prevents un-wrapped text from forcing this box wider than its %
+          minWidth: 0, // prevents content from forcing this box wider than its %
           minHeight: 0,
-          //borderRadius: RADIUS.sm,
-          p: showFull ? 1.25 : 0.75,
+          p: `${plan.pad}px`,
           display: "flex",
           flexDirection: "column",
           justifyContent: "space-between",
-          overflow: "hidden", // hard clip — a tile can never visually escape its assigned box
-          cursor: onClick ? "pointer" : "default",
+          overflow: "hidden", // hard clip — a tile can never visually escape its box
+          cursor: onTileClick ? "pointer" : "default",
           background: `linear-gradient(135deg, ${sheen} 0%, ${color} 55%)`,
           color: fg,
-          transition: "transform 0.15s ease, box-shadow 0.15s ease",
+          transition:
+            "transform 0.15s ease, box-shadow 0.15s ease, filter 0.15s ease",
           "&:hover": {
             transform: "scale(1.015)",
             boxShadow: theme.shadows[6],
+            filter: "brightness(1.1)",
+            outline: `2px solid ${alpha(fg, 0.8)}`,
+            outlineOffset: -2,
             zIndex: 1,
           },
         }}
       >
-        {showFull && (
-          <Typography
+        {plan.nameLines.length > 0 && (
+          <Box
             sx={{
-              fontFamily: theme.typography.fontFamily,
-              fontSize: 13,
-              fontWeight: 600,
-              opacity: 0.92,
-              lineHeight: 1.25,
+              fontFamily,
+              fontSize: NAME_FONT.size,
+              fontWeight: NAME_FONT.weight,
+              lineHeight: `${NAME_FONT.lineHeight}px`,
+              opacity: 0.95,
             }}
-            noWrap
           >
-            {item.name}
-          </Typography>
+            {plan.nameLines.map((line) => (
+              <Box
+                key={line}
+                component="span"
+                sx={{ display: "block", whiteSpace: "nowrap" }}
+              >
+                {line}
+              </Box>
+            ))}
+          </Box>
         )}
-        {(showFull || showValueOnly) && (
+        {plan.showAmount && (
           <Box sx={{ minWidth: 0 }}>
-            <Typography
+            <Box
               sx={{
-                fontFamily: theme.typography.fontFamily,
-                fontSize: showFull ? 15 : 11,
-                fontWeight: 700,
-                lineHeight: 1.2,
+                fontFamily,
+                fontSize: amountFont.size,
+                fontWeight: amountFont.weight,
+                lineHeight: `${amountFont.lineHeight}px`,
+                whiteSpace: "nowrap",
               }}
-              noWrap
             >
-              {formatAmount(item.value)}
-            </Typography>
-            {showFull && (
-              <Typography
+              {amount}
+            </Box>
+            {plan.showShare && (
+              <Box
                 sx={{
-                  fontFamily: theme.typography.fontFamily,
-                  fontSize: 11,
-                  opacity: 0.82,
-                  mt: 0.25,
+                  fontFamily,
+                  fontSize: SHARE_FONT.size,
+                  lineHeight: `${SHARE_FONT.lineHeight}px`,
+                  mt: `${SHARE_TOP_MARGIN}px`,
+                  opacity: 0.85,
+                  whiteSpace: "nowrap",
                 }}
               >
-                {item.share}% {shareLabel}
-              </Typography>
+                {shareText}
+              </Box>
             )}
           </Box>
         )}
       </Box>
     </Box>
   );
+});
+
+/** Hover card: name, amount and percentage of the tile under the cursor. */
+function TileTooltip({ hovered, anchorEl, popperRef, shareLabel }) {
+  const theme = useTheme();
+  const item = hovered?.item;
+
+  return (
+    <Popper
+      open={Boolean(hovered)}
+      anchorEl={anchorEl}
+      popperRef={popperRef}
+      placement="top-start"
+      modifiers={[{ name: "offset", options: { offset: [0, 14] } }]}
+      sx={{ zIndex: theme.zIndex.tooltip, pointerEvents: "none" }}
+    >
+      {item && (
+        <Box
+          sx={{
+            maxWidth: 280,
+            px: 1.5,
+            py: 1,
+            borderRadius: RADIUS.sm,
+            background: glass.panel(0.92),
+            backdropFilter: "blur(16px) saturate(160%)",
+            border: `1px solid ${glass.border}`,
+            boxShadow: theme.shadows[8],
+          }}
+        >
+          <Stack
+            direction="row"
+            spacing={0.75}
+            alignItems="center"
+            sx={{ mb: 0.5 }}
+          >
+            <Box
+              sx={{
+                width: 9,
+                height: 9,
+                borderRadius: "2px",
+                bgcolor: hovered.color,
+                flexShrink: 0,
+              }}
+            />
+            <Typography sx={{ fontSize: 13, fontWeight: 700 }}>
+              {item.name}
+            </Typography>
+          </Stack>
+          <Typography sx={{ fontSize: 13, fontWeight: 600 }}>
+            {formatAmount(item.value)}
+          </Typography>
+          <Typography sx={{ ...textSecondarySx, fontSize: 12 }}>
+            {item.share}% {shareLabel}
+          </Typography>
+        </Box>
+      )}
+    </Popper>
+  );
 }
 
 /** Color-dot + label legend row, wraps cleanly regardless of item count. */
 function Legend({ items, colorFor }) {
-  const theme = useTheme();
   return (
     <Box
       sx={{
@@ -3907,14 +4627,14 @@ function Legend({ items, colorFor }) {
         columnGap: 1.5,
       }}
     >
-      {items.map((l, i) => (
+      {items.map((l) => (
         <Stack key={l.name} direction="row" spacing={0.75} alignItems="center">
           <Box
             sx={{
               width: 8,
               height: 8,
               borderRadius: "2px",
-              bgcolor: colorFor ? colorFor(l.name) : getColor(l.name, i, theme),
+              bgcolor: colorFor(l.name),
               flexShrink: 0,
             }}
           />
@@ -3938,26 +4658,36 @@ function Legend({ items, colorFor }) {
  *    is treated as "show everything"; any other option filters items down
  *    to `item.type === selectedOption`.
  *  - icon: MUI icon component for the panel header
- *  - gradientDark / gradientLight: hex strings, this section's gradient
- *    endpoints (e.g. navy→sky for deposits, purple→lavender for loans)
- *  - shareLabel: string appended after each tile's percentage, e.g.
+ *  - gradientDark / gradientLight: hex strings, this panel's colour range
+ *    (e.g. dark purple → light magenta for deposits).
+ *  - shareLabel: string appended after each percentage, e.g.
  *    "of deposits" / "of loans"
- *  - onTileClick: optional (item) => void. Tiles are display-only (just a
- *    hover lift) unless this is provided.
+ *  - onTileClick: optional (item) => void. Tiles are display-only (hover
+ *    highlight + tooltip) unless this is provided.
  *  - panelId / selectedPanel / onSelectPanel: optional click-to-highlight
  *    wiring, shared with every other panel (see GlassPanel in common.jsx).
+ *  - headerActions: optional node shown in the header, before the filter
+ *    dropdown (the date picker uses this — see HeatTreeWithDate.jsx).
+ *  - busy: optional bool — dims the treemap while new data is loading.
+ *  - notice: optional string — an error/status line shown under the header.
  */
 export default function HeatTree({
   config,
   icon = Inventory2RoundedIcon,
-  gradientDark,
-  gradientLight,
+  gradientDark = "#4f0e68",
+  gradientLight = "#ea80ff",
   shareLabel = "of total",
   onTileClick,
   panelId,
   selectedPanel,
   onSelectPanel,
+  headerActions,
+  busy = false,
+  notice,
 }) {
+  const theme = useTheme();
+  const fontFamily = theme.typography.fontFamily;
+
   const hasFilter =
     Array.isArray(config.filterOptions) && config.filterOptions.length > 1;
   const [filter, setFilter] = useState(
@@ -3976,21 +4706,16 @@ export default function HeatTree({
     return config.legend.filter((l) => names.has(l.name));
   }, [config.legend, showAll, items]);
 
-  const colorFor = useMemo(() => {
-    const values = items.map((it) => it.value);
-    const minValue = values.length ? Math.min(...values) : 0;
-    const maxValue = values.length ? Math.max(...values) : 0;
-    return (value) =>
-      heatColor(value, minValue, maxValue, gradientDark, gradientLight);
-  }, [items, gradientDark, gradientLight]);
-
-  // Legend needs a color BY NAME (it doesn't have each item's value handy),
-  // so look the real value up before calling colorFor.
-  const legendColorFor = useMemo(() => {
-    const byName = new Map(items.map((it) => [it.name, it.value]));
-    return (name) =>
-      byName.has(name) ? colorFor(byName.get(name)) : undefined;
-  }, [items, colorFor]);
+  // Shade per tile, evenly spaced by rank (see buildShadeMap). The legend
+  // looks colours up by name, so it always matches the tiles.
+  const shadeByName = useMemo(
+    () => buildShadeMap(items, gradientDark, gradientLight),
+    [items, gradientDark, gradientLight],
+  );
+  const colorFor = useCallback(
+    (name) => shadeByName.get(name) ?? gradientLight,
+    [shadeByName, gradientLight],
+  );
 
   // Largest → smallest so the biggest rectangle reliably lands in a
   // corner (matching the reference image's layout), and so the split
@@ -4005,6 +4730,31 @@ export default function HeatTree({
     [sortedItems],
   );
 
+  // Tile text is fitted to real pixel sizes, so the frame size is needed.
+  const [frameRef, frameSize] = useElementSize();
+
+  // Re-measure text once web fonts are in (earlier widths used a fallback font).
+  const [fontVersion, setFontVersion] = useState(0);
+  useEffect(() => {
+    let active = true;
+    document.fonts?.ready?.then(() => {
+      if (!active) return;
+      clearMeasureCache();
+      setFontVersion((v) => v + 1);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const tooltip = useTileTooltip();
+  // The frame ignores the mouse while busy, so mouseleave never fires —
+  // close the tooltip explicitly.
+  const { onHoverEnd } = tooltip;
+  useEffect(() => {
+    if (busy) onHoverEnd();
+  }, [busy, onHoverEnd]);
+
   return (
     <GlassPanel
       selected={selectedPanel === panelId}
@@ -4013,21 +4763,34 @@ export default function HeatTree({
       <PanelHeader
         icon={icon}
         title={config.title}
+        subtitle={config.subtitle}
         action={
-          hasFilter ? (
-            <MiniSelect
-              options={config.filterOptions}
-              value={filter}
-              onChange={setFilter}
-            />
+          headerActions || hasFilter ? (
+            <Stack
+              direction="row"
+              spacing={1}
+              alignItems="center"
+              flexWrap="wrap"
+              rowGap={1}
+            >
+              {headerActions}
+              {hasFilter && (
+                <MiniSelect
+                  options={config.filterOptions}
+                  value={filter}
+                  onChange={setFilter}
+                />
+              )}
+            </Stack>
           ) : undefined
         }
       />
-      {config.subtitle && (
+      {notice && (
         <Typography
-          sx={{ ...textSecondarySx, fontSize: 12.5, mt: -1.5, mb: 1.5 }}
+          role="status"
+          sx={{ color: "error.main", fontSize: 12.5, mb: 1.5 }}
         >
-          {config.subtitle}
+          {notice}
         </Typography>
       )}
 
@@ -4035,13 +4798,23 @@ export default function HeatTree({
           a hard safety net so a tile can never visually spill past the
           card even in an edge case. */}
       <Box
+        ref={frameRef}
         sx={{
           position: "relative",
           width: "100%",
           height: { xs: 200, sm: 220, md: 260 },
           overflow: "hidden",
+          opacity: busy ? 0.45 : 1,
+          pointerEvents: busy ? "none" : "auto",
+          transition: "opacity 0.2s ease",
         }}
+        aria-busy={busy}
       >
+        {layout.length === 0 && (
+          <Typography sx={{ ...textSecondarySx, fontSize: 12.5, p: 1 }}>
+            No data available for this date.
+          </Typography>
+        )}
         {layout.map(({ item, x, y, w, h }) => (
           <Tile
             key={item.name}
@@ -4050,17 +4823,311 @@ export default function HeatTree({
             y={y}
             w={w}
             h={h}
-            color={colorFor(item.value)}
+            color={colorFor(item.name)}
             shareLabel={shareLabel}
-            onClick={onTileClick ? () => onTileClick(item) : undefined}
+            frameWidth={frameSize.width}
+            frameHeight={frameSize.height}
+            fontFamily={fontFamily}
+            fontVersion={fontVersion}
+            onTileClick={onTileClick}
+            onHoverStart={tooltip.onHoverStart}
+            onHoverMove={tooltip.onHoverMove}
+            onHoverEnd={tooltip.onHoverEnd}
           />
         ))}
       </Box>
 
-      <Legend items={legend} colorFor={legendColorFor} />
+      <Legend items={legend} colorFor={colorFor} />
+
+      <TileTooltip
+        hovered={tooltip.hovered}
+        anchorEl={tooltip.anchorEl}
+        popperRef={tooltip.popperRef}
+        shareLabel={shareLabel}
+      />
     </GlassPanel>
   );
 }
+
+
+
+
+
+
+
+
+
+
+
+/* ---------------------------------------------------------------------- */
+/*  heatTreeLayout.js                                                      */
+/*  Pure helpers for HeatTree tiles (no React):                            */
+/*    1. buildShadeMap — a shade of the panel's own colour for each tile.  */
+/*    2. tierFor       — how much detail a tile gets.                      */
+/*    3. planTileText  — which text lines fit a tile.                      */
+/*                                                                         */
+/*  Text rule: every line is either shown in full or not shown at all —    */
+/*  nothing is ever clipped or ellipsised. Widths are measured with the    */
+/*  real font (canvas), not estimated from character counts.               */
+/*                                                                         */
+/*  Detail rule (same for every tile, by its share of the treemap area —   */
+/*  area is proportional to amount):                                       */
+/*    big tile    -> name, amount, share %                                 */
+/*    medium tile -> name, amount                                          */
+/*    small tile  -> name only                                             */
+/*  and a line is only shown if all the lines above it are shown, so a     */
+/*  smaller tile can never show something a bigger tile hides.             */
+/*  Anything not shown is still available in the hover tooltip.            */
+/* ---------------------------------------------------------------------- */
+
+/* ---- 1. shades ------------------------------------------------------------ */
+
+const DARKEN_END = 0.2; // pushes the dark end of the gradient darker…
+const LIGHTEN_END = 0.1; // …and the light end lighter, widening the range
+
+function parseHex(hex) {
+  let h = String(hex).replace("#", "");
+  if (h.length === 3)
+    h = h
+      .split("")
+      .map((c) => c + c)
+      .join("");
+  const n = parseInt(h, 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+
+function toHex(rgb) {
+  return `#${rgb.map((v) => Math.round(v).toString(16).padStart(2, "0")).join("")}`;
+}
+
+/** Mixes hex colour `a` towards `b` by `t` (0 = a, 1 = b). */
+export function mixHexColors(a, b, t) {
+  const from = parseHex(a);
+  const to = parseHex(b);
+  return toHex(from.map((v, i) => v + (to[i] - v) * t));
+}
+
+/**
+ * Name -> shade of ONE colour. Shades are spread EVENLY by rank — biggest
+ * tile darkest, smallest lightest — instead of by raw value. With raw values,
+ * all the small tiles (which are close in amount) ended up almost the same
+ * shade; by rank, every tile is a full, equal step away from the next one.
+ * The gradient endpoints are also pushed a little darker / lighter to widen
+ * the range.
+ *
+ * @param items     { name, value }[] — the tiles currently shown
+ * @param darkHex   panel's dark colour  (e.g. "#4f0e68")
+ * @param lightHex  panel's light colour (e.g. "#ea80ff")
+ */
+export function buildShadeMap(items, darkHex, lightHex) {
+  const ranked = [...items].sort((a, b) => b.value - a.value);
+  const lastIndex = Math.max(ranked.length - 1, 1);
+  const dark = mixHexColors(darkHex, "#000000", DARKEN_END);
+  const light = mixHexColors(lightHex, "#ffffff", LIGHTEN_END);
+  return new Map(
+    ranked.map((item, i) => [
+      item.name,
+      mixHexColors(dark, light, i / lastIndex),
+    ]),
+  );
+}
+
+/* ---- 2. tiers ------------------------------------------------------------- */
+
+export const TIER = { FULL: "full", BASIC: "basic", MINIMAL: "minimal" };
+
+const FULL_MIN_AREA_PCT = 12; // tile covers >= 12% of the treemap
+const BASIC_MIN_AREA_PCT = 4; // tile covers >= 4%
+
+/** @param areaPct  the tile's share of the treemap area, 0–100 */
+export function tierFor(areaPct) {
+  if (areaPct >= FULL_MIN_AREA_PCT) return TIER.FULL;
+  if (areaPct >= BASIC_MIN_AREA_PCT) return TIER.BASIC;
+  return TIER.MINIMAL;
+}
+
+/* ---- 3. text fitting ------------------------------------------------------ */
+
+// Font sizes / line heights in px. HeatTree's Tile renders with the SAME
+// numbers, so what is measured here is what is drawn.
+export const NAME_FONT = { size: 13, weight: 600, lineHeight: 16 };
+export const AMOUNT_FONT = {
+  [TIER.FULL]: { size: 15, weight: 700, lineHeight: 19 },
+  [TIER.BASIC]: { size: 13, weight: 700, lineHeight: 17 },
+};
+export const SHARE_FONT = { size: 11, weight: 400, lineHeight: 15 };
+export const SHARE_TOP_MARGIN = 2;
+
+/** Padding inside every tile, in px. The same for all tiers on purpose: with
+ * different paddings a big tile could hide a line that a smaller one shows. */
+export const TILE_PADDING = 8;
+
+const TILE_GAP = 4; // HeatTree's outer wrapper leaves 2px on every side
+const MIN_SECTION_GAP = 6; // least space between the name and the amount
+const WIDTH_SAFETY = 1.06; // headroom for font-rendering differences
+
+let canvasContext;
+const widthCache = new Map();
+
+/** Call after web fonts finish loading — earlier measurements used a fallback font. */
+export function clearMeasureCache() {
+  widthCache.clear();
+}
+
+function measure(text, font, fontFamily) {
+  const key = `${font.weight}|${font.size}|${fontFamily}|${text}`;
+  const cached = widthCache.get(key);
+  if (cached !== undefined) return cached;
+
+  let width;
+  if (typeof document !== "undefined") {
+    canvasContext =
+      canvasContext ?? document.createElement("canvas").getContext("2d");
+  }
+  if (canvasContext) {
+    canvasContext.font = `${font.weight} ${font.size}px ${fontFamily}`;
+    width = canvasContext.measureText(text).width;
+  } else {
+    width = text.length * font.size * 0.62; // no canvas: conservative estimate
+  }
+  width *= WIDTH_SAFETY;
+  widthCache.set(key, width);
+  return width;
+}
+
+/** Wraps `text` into at most `maxLines` lines that each fit `maxWidth`, or
+ * returns null if that is impossible (e.g. a single word is too wide). */
+function fitLines(text, font, fontFamily, maxWidth, maxLines) {
+  if (measure(text, font, fontFamily) <= maxWidth) return [text];
+
+  const lines = [];
+  let current = "";
+  for (const word of text.split(/\s+/).filter(Boolean)) {
+    if (measure(word, font, fontFamily) > maxWidth) return null;
+    const candidate = current ? `${current} ${word}` : word;
+    if (measure(candidate, font, fontFamily) <= maxWidth) {
+      current = candidate;
+    } else {
+      lines.push(current);
+      current = word;
+    }
+  }
+  if (current) lines.push(current);
+  return lines.length <= maxLines ? lines : null;
+}
+
+/**
+ * Decides which text lines a tile shows.
+ * @returns { pad, nameLines, showAmount, showShare } — `nameLines` is empty
+ *          when nothing fits (the tile is then a plain colour block).
+ */
+export function planTileText({
+  width,
+  height,
+  tier,
+  name,
+  amount,
+  shareText,
+  fontFamily,
+}) {
+  const pad = TILE_PADDING;
+  const plan = { pad, nameLines: [], showAmount: false, showShare: false };
+
+  const innerWidth = width - TILE_GAP - pad * 2;
+  const innerHeight = height - TILE_GAP - pad * 2;
+  if (innerWidth <= 0 || innerHeight <= 0) return plan;
+
+  // 1) Name — one line, or two when a word break lets it fit.
+  const nameLines =
+    fitLines(name, NAME_FONT, fontFamily, innerWidth, 1) ??
+    fitLines(name, NAME_FONT, fontFamily, innerWidth, 2);
+  if (!nameLines) return plan;
+  const nameHeight = nameLines.length * NAME_FONT.lineHeight;
+  if (nameHeight > innerHeight) return plan;
+  plan.nameLines = nameLines;
+
+  if (tier === TIER.MINIMAL) return plan;
+
+  // 2) Amount — needs its own room below the name.
+  const amountFont = AMOUNT_FONT[tier];
+  const amountHeight = amountFont.lineHeight;
+  if (
+    measure(amount, amountFont, fontFamily) > innerWidth ||
+    nameHeight + MIN_SECTION_GAP + amountHeight > innerHeight
+  ) {
+    return plan;
+  }
+  plan.showAmount = true;
+
+  // 3) Share % — only the biggest tiles.
+  if (tier === TIER.FULL) {
+    const shareHeight = SHARE_TOP_MARGIN + SHARE_FONT.lineHeight;
+    if (
+      measure(shareText, SHARE_FONT, fontFamily) <= innerWidth &&
+      nameHeight + MIN_SECTION_GAP + amountHeight + shareHeight <= innerHeight
+    ) {
+      plan.showShare = true;
+    }
+  }
+  return plan;
+}
+
+
+
+
+
+
+
+
+
+
+
+
+/* ---------------------------------------------------------------------- */
+/*  HeatTreeWithDate.jsx                                                   */
+/*  HeatTree + the date picker (Yesterday chip / calendar) + the by-date   */
+/*  fetch. Takes exactly the same props as HeatTree, so it is a drop-in    */
+/*  replacement for the Deposits and Loans heatmaps.                       */
+/*                                                                         */
+/*  If `config.id` is missing (the API didn't send a section id), the date */
+/*  picker is simply not shown and this behaves like a plain HeatTree.     */
+/* ---------------------------------------------------------------------- */
+
+import React from "react";
+import HeatTree from "./HeatTree";
+import HeatmapDateControl from "./HeatmapDateControl";
+import useHeatmapByDate from "./useHeatmapByDate";
+
+export default function HeatTreeWithDate({ config, ...heatTreeProps }) {
+  const {
+    config: shownConfig,
+    date,
+    loading,
+    error,
+    enabled,
+    selectDate,
+  } = useHeatmapByDate(config);
+
+  return (
+    <HeatTree
+      {...heatTreeProps}
+      config={shownConfig}
+      busy={loading}
+      notice={error}
+      headerActions={
+        enabled ? (
+          <HeatmapDateControl
+            date={date}
+            loading={loading}
+            onChange={selectDate}
+          />
+        ) : undefined
+      }
+    />
+  );
+}
+
+
 
 
 
@@ -4086,7 +5153,7 @@ import { formatDateLabel } from "./Utils";
 const TOTAL_KEYS = ["totalDeposits", "totaldeposittrend"];
 const DEMAND_KEYS = ["demandDeposits"];
 const TIME_KEYS = ["timeDeposits"];
-const LOAN_KEYS = ["loans", "loansBreakdown"];
+const LOAN_KEYS = ["loanTrends", "loans", "loansBreakdown"];
 const CASA_KEYS = ["casaRatioTrends"];
 
 const amountFormatter = new Intl.NumberFormat("en-IN", {
@@ -4198,7 +5265,7 @@ export function buildKpiCards({
   return [
     {
       id: "total-deposits",
-      label: "Total Deposits",
+      label: "Total Deposits Trend",
       type: "area",
       gradient: ["#e5489b", "#b3206c"],
       value: formatAmountCompact(totalNow),
@@ -4207,7 +5274,8 @@ export function buildKpiCards({
     },
     {
       id: "demand-deposits",
-      label: "Demand Deposits",
+      label: "Demand Deposits Trend",
+      subtitle: `As on ${asOn}`,
       type: "bar",
       gradient: ["#7b4dea", "#5a2fd6"],
       value: formatAmountCompact(demandNow),
@@ -4216,7 +5284,8 @@ export function buildKpiCards({
     },
     {
       id: "time-deposits",
-      label: "Time Deposits",
+      label: "Time Deposits Trend",
+      subtitle: `As on ${asOn}`,
       type: "line",
       gradient: ["#3b82f6", "#1d4ed8"],
       value: formatAmountCompact(timeNow),
@@ -4225,12 +5294,12 @@ export function buildKpiCards({
     },
     {
       id: "loans",
-      label: "Loans",
+      label: "Loans Trend",
       type: "step",
       gradient: ["#1fb68c", "#0b7a63"],
       value: formatAmountCompact(loansNow),
       series: loanSeries,
-      tag: shareTag(loansNow, totalNow, "of deposits"),
+      tag: asOn ? `As on ${asOn}` : null,
     },
     {
       id: "casa-ratio",
@@ -4262,6 +5331,9 @@ export function buildKpiCards({
     },
   ];
 }
+
+
+
 
 
 
@@ -4464,6 +5536,8 @@ export default function KpiCardSlider({ children, autoSlideMs = 4000 }) {
 
 
 
+
+
 /* ---------------------------------------------------------------------- */
 /*  KpiStatCard.jsx                                                        */
 /*  Small gradient stat box: label, value + tag row, mini chart.*/
@@ -4504,7 +5578,6 @@ const WHITE = "#ffffff";
 const WHITE_SOFT = "rgba(255,255,255,0.55)";
 const WHITE_FILL = "rgba(255,255,255,0.28)";
 
-
 /* ---- load animation -------------------------------------------------------
  * The mini charts draw in gradually when they first appear. Scoped to this
  * file on purpose: only the overview's KPI charts animate; no other panel does.
@@ -4520,7 +5593,6 @@ const chartAnimation = () => ({
   animationDuration: ANIMATION_MS,
   animationEasing: "ease-out",
 });
-
 
 /**
  * Y range hugging the data. `below` / `above` are multiples of the data
@@ -4696,6 +5768,7 @@ function MiniChart({ type, series, seriesList, percent }) {
  */
 export default function KpiStatCard({
   label,
+  subtitle,
   value,
   valueGroup,
   type,
@@ -4723,7 +5796,7 @@ export default function KpiStatCard({
         boxShadow: `0 8px 20px ${gradient[1]}33`,
         transition: "transform 0.25s ease, box-shadow 0.25s ease",
         position: "relative",
-        
+
         "&:hover": {
           transform: "translateY(-7px) scale(1.02)",
           boxShadow: `0 12px 28px ${gradient[1]}55`,
@@ -4738,6 +5811,15 @@ export default function KpiStatCard({
         >
           {label}
         </Typography>
+
+        {subtitle && (
+          <Typography
+          sx={{ fontSize: 11, fontWeight: 500, opacity: 0.8, mt: 0}}
+          noWrap
+          >
+            {subtitle}
+          </Typography>
+        )}
 
         {/* Value on the left, tag on the right. If the card is too narrow for
             both, the tag drops to its own right-aligned line instead of being
@@ -4815,7 +5897,6 @@ export default function KpiStatCard({
     </Box>
   );
 }
-
 
 
 
@@ -4917,7 +5998,7 @@ function Loading({
           willChange: "transform",
           animation: `${orbit} ${ORBIT_DURATION_S}s linear infinite`,
           "@media (prefers-reduced-motion: reduce)": {
-            animationDuration: `${ORBIT_DURATION_S * 3}s`,
+            animationDuration: `${ORBIT_DURATION_S * 1}s`,
           },
         }}
       >
@@ -5001,8 +6082,13 @@ export default memo(Loading);
 
 
 
+
+
+
+
+
 /* ---------------------------------------------------------------------- */
-/*  mapApiToDashboardData.js                                               */
+/*  MapApiToDashboardData.js                                               */
 /*  Translates ONE `staticDashboardData[i]` section from the real API      */
 /*  response into the exact shape <DepositsLoansDashboard data={...} />    */
 /*  expects. This is the ONLY place that needs to change if the API        */
@@ -5042,7 +6128,9 @@ function mapItems(rawItems) {
     .filter((it) => it && typeof it === "object")
     .map((it) => ({
       name: normalizeDepositName(it.name),
-      type: String(it.type || "").replace(/\s+/g, " ").trim(),
+      type: String(it.type || "")
+        .replace(/\s+/g, " ")
+        .trim(),
       value: toSafeAmount(it.value),
     }));
 }
@@ -5075,6 +6163,8 @@ function buildSection(raw) {
         .map((o) => o.replace(/\s+/g, " ").trim())
     : undefined;
   return {
+    // Section id from the API — needed to request this section by date.
+    id: Number.isFinite(raw?.id) ? raw.id : undefined,
     title: typeof raw?.title === "string" ? raw.title : "",
     subtitle: typeof raw?.subtitle === "string" ? raw.subtitle : undefined,
     filterOptions,
@@ -5084,6 +6174,26 @@ function buildSection(raw) {
     topValue: topValueOf(items),
     data: items, // same list, shaped for a bar panel's `data` prop
   };
+}
+
+/** The composition (treemap) shape HeatTree expects. Shared by the main
+ * mapper below and by the by-date response, which has the same section shape. */
+function toComposition(section) {
+  return {
+    id: section.id,
+    title: section.title,
+    subtitle: section.subtitle,
+    filterOptions: section.filterOptions,
+    activeFilter: section.activeFilter,
+    items: section.items,
+    legend: section.legend,
+  };
+}
+
+/** Maps ONE raw section (e.g. from dashboard-data-by-date) to the
+ * composition shape — same validation as the main dashboard-data mapping. */
+export function mapCompositionSection(raw) {
+  return toComposition(buildSection(raw));
 }
 
 /* ---- CASA ratio -----------------------------------------------------------
@@ -5165,14 +6275,7 @@ export default function mapApiToDashboardData(section) {
         bands: casaBands,
       },
 
-      depositsComposition: {
-        title: deposits.title,
-        subtitle: deposits.subtitle,
-        filterOptions: deposits.filterOptions,
-        activeFilter: deposits.activeFilter,
-        items: deposits.items,
-        legend: deposits.legend,
-      },
+      depositsComposition: toComposition(deposits),
 
       demandDeposits: {
         title: demand.title,
@@ -5186,14 +6289,7 @@ export default function mapApiToDashboardData(section) {
         data: time.data,
       },
 
-      loansComposition: {
-        title: loans.title,
-        subtitle: loans.subtitle,
-        filterOptions: loans.filterOptions,
-        activeFilter: loans.activeFilter,
-        items: loans.items,
-        legend: loans.legend,
-      },
+      loansComposition: toComposition(loans),
 
       loansBreakdown: {
         title: loans.title,
@@ -5210,6 +6306,8 @@ export default function mapApiToDashboardData(section) {
     return null;
   }
 }
+
+
 
 
 
@@ -5245,6 +6343,8 @@ export default function SearchTarget({ id, children }) {
     </Box>
   );
 }
+
+
 
 
 
@@ -5490,7 +6590,7 @@ export default function TotalDepositsTrendPanel({
               <YAxis
                 yAxisId="right"
                 orientation="right"
-                tick={{ fontSize: 11, fill: TOTAL_LINE_COLOR }}
+                tick={{ fontSize: 12, fill: "#F04B0A", fontWeight: 500 }}
                 axisLine={false}
                 tickLine={false}
                 width={36}
@@ -5543,7 +6643,6 @@ export default function TotalDepositsTrendPanel({
     </GlassPanel>
   );
 }
-
 
 
 
@@ -5785,14 +6884,13 @@ export default function TrendBubbleChart({
       selected={selectedPanel === panelId}
       onClick={() => onSelectPanel?.(panelId)}
     >
-      <PanelHeader icon={icon} title={section?.title || "—"} />
-      {recentDateLabel && (
-        <Typography
-          sx={{ ...textSecondarySx, fontSize: 11.5, mt: -1.25, mb: 1 }}
-        >
-          As of {recentDateLabel}
-        </Typography>
-      )}
+      <PanelHeader
+        icon={icon}
+        title={section?.title || "—"}
+        subtitle={
+          recentDateLabel ? `Last updated ${recentDateLabel}` : undefined
+        }
+      />
 
       {hasData ? (
         <Box
@@ -5892,6 +6990,7 @@ export default function TrendBubbleChart({
     </GlassPanel>
   );
 }
+
 
 
 
@@ -6060,6 +7159,140 @@ export default function useDashboardSearch(rootRef) {
     next,
     prev,
     clear,
+  };
+}
+
+
+
+
+
+
+
+
+
+
+
+/* ---------------------------------------------------------------------- */
+/*  useHeatmapByDate.js                                                    */
+/*  State + fetching behind the heatmap date picker (Deposits, Loans).     */
+/*                                                                         */
+/*  - No date picked = the default `config` from /dashboard-data (today).  */
+/*  - Picking another date POSTs { id, date } to dashboard-data-by-date    */
+/*    and swaps the heatmap items for that date's items.                   */
+/*  - Picking today (or clearing) goes straight back to the default data,  */
+/*    with no request.                                                     */
+/*  - While a request is running the previous data stays on screen and     */
+/*    the controls are locked, so only one request is ever in flight. If   */
+/*    it fails, the previous date's data stays and `error` holds a message.*/
+/*  - The hook needs `config.id` (the section id from the API); without it */
+/*    `enabled` is false and the picker should not be shown.               */
+/* ---------------------------------------------------------------------- */
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import useApi from "../../hooks/useApi"; // adjust path to match your project structure
+import { mapCompositionSection } from "./MapApiToDashboardData";
+import {
+  fetchSectionByDate,
+  formatDisplayDate,
+  isSameDay,
+  startOfDay,
+} from "./dashboardByDate";
+
+/**
+ * @param baseConfig  the default composition config for this panel
+ *                    ({ id, title, subtitle, filterOptions, items, legend … })
+ * @returns {
+ *   config,      // baseConfig, or baseConfig with the picked date's items
+ *   date,        // Date being shown/requested, or null for the default (today)
+ *   loading,     // a request is in flight
+ *   error,       // message when the last request failed, else null
+ *   enabled,     // false when the section has no id (picker should be hidden)
+ *   selectDate,  // (Date | null) => void
+ * }
+ */
+export default function useHeatmapByDate(baseConfig) {
+  const { callApi } = useApi();
+  const sectionId = Number.isFinite(baseConfig?.id) ? baseConfig.id : null;
+
+  const [appliedDate, setAppliedDate] = useState(null); // date whose data is on screen
+  const [pendingDate, setPendingDate] = useState(null); // date being requested
+  const [section, setSection] = useState(null); // mapped data for appliedDate
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(null);
+
+  const requestRef = useRef(0); // guards against stale responses
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  const selectDate = useCallback(
+    async (nextDate) => {
+      if (sectionId === null || loading) return;
+
+      const target = nextDate ? startOfDay(nextDate) : null;
+
+      // Today / cleared -> back to the default data, no request needed.
+      if (!target || isSameDay(target, startOfDay(new Date()))) {
+        requestRef.current += 1;
+        setAppliedDate(null);
+        setPendingDate(null);
+        setSection(null);
+        setError(null);
+        return;
+      }
+
+      requestRef.current += 1;
+      const requestId = requestRef.current;
+      const isCurrent = () =>
+        mountedRef.current && requestId === requestRef.current;
+
+      setLoading(true);
+      setPendingDate(target);
+      setError(null);
+
+      try {
+        const raw = await fetchSectionByDate(callApi, {
+          id: sectionId,
+          date: target,
+        });
+        if (!isCurrent()) return;
+        setSection(mapCompositionSection(raw));
+        setAppliedDate(target);
+      } catch {
+        if (!isCurrent()) return;
+        // Keep showing the previous date's data; just report the failure.
+        setError(
+          `Couldn't load data for ${formatDisplayDate(target)}. Please try again.`,
+        );
+      } finally {
+        if (isCurrent()) {
+          setPendingDate(null);
+          setLoading(false);
+        }
+      }
+    },
+    [callApi, loading, sectionId],
+  );
+
+  const config = useMemo(
+    () =>
+      section
+        ? { ...baseConfig, items: section.items, legend: section.legend }
+        : baseConfig,
+    [baseConfig, section],
+  );
+
+  return {
+    config,
+    date: pendingDate ?? appliedDate,
+    loading,
+    error,
+    enabled: sectionId !== null,
+    selectDate,
   };
 }
 
