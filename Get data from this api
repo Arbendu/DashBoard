@@ -1,541 +1,213 @@
-// Dashboard trend-data api
+// Dashboard-data api
 
-GET   "/DS/dashboard/trend-data"
-
-
+GET   "/DS/dashboard/dashboard-data"
 
 
-// Tread data response
 
+// Response
 {
     "data": {
-        "trendsDashboardData": {
+        "staticDashboardData": {
             "YSA": {
-                "casaRatioTrends": {
+                "casaratio": {
                     "data": [
                         {
-                            "date": "22-12-2026",
-                            "values": [
-                                24.61447074268353
-                            ]
+                            "casaValue": "Below 30%",
+                            "name": "Below"
                         },
                         {
-                            "date": "23-12-2026",
-                            "values": [
-                                6.637066636229373
-                            ]
+                            "casaValue": "30% – 50%",
+                            "name": "Mid"
                         },
                         {
-                            "date": "24-12-2026",
-                            "values": [
-                                9.540293189008512
-                            ]
-                        },
-                        {
-                            "date": "25-12-2026",
-                            "values": [
-                                10.946982506266442
-                            ]
-                        },
-                        {
-                            "date": "26-12-2026",
-                            "values": [
-                                11.760524878695005
-                            ]
-                        },
-                        {
-                            "date": "27-12-2026",
-                            "values": [
-                                5.259185555312361
-                            ]
-                        },
-                        {
-                            "date": "28-12-2026",
-                            "values": [
-                                19.154650967263347
-                            ]
+                            "casaValue": "Above 50%",
+                            "name": "Above"
                         }
                     ],
-                    "id": 61,
-                    "key": "casaRatioTrends",
-                    "products": [
-                        {
-                            "name": "CASA Ratio"
-                        }
-                    ],
-                    "subTitle": "Casa Ratio ",
-                    "title": "CASA Ratio Trends"
+                    "id": 1,
+                    "key": "casaratio",
+                    "subtitle": "Current portfolio mix",
+                    "title": "CASA Ratio",
+                    "value": 0.02293845059070996
                 },
-                "totalDeposits": {
+                "deposits": {
+                    "activeFilter": "All Deposit",
                     "data": [
                         {
-                            "date": "22-12-2026",
-                            "values": [
-                                50.0,
-                                335.0,
-                                39.0,
-                                452.0,
-                                96.0,
-                                58.0,
-                                514.0,
-                                19.0
-                            ]
-                        },
-                        {
-                            "date": "23-12-2026",
-                            "values": [
-                                0.0,
-                                102.0,
-                                81.0,
-                                675.0,
-                                194.0,
-                                75.0,
-                                404.0,
-                                0.0
-                            ]
-                        },
-                        {
-                            "date": "24-12-2026",
-                            "values": [
-                                0.0,
-                                101.0,
-                                19.0,
-                                506.0,
-                                90.0,
-                                57.0,
-                                290.0,
-                                0.0
-                            ]
-                        },
-                        {
-                            "date": "25-12-2026",
-                            "values": [
-                                0.0,
-                                188.0,
-                                108.0,
-                                797.0,
-                                72.0,
-                                47.0,
-                                508.0,
-                                0.0
-                            ]
-                        },
-                        {
-                            "date": "26-12-2026",
-                            "values": [
-                                0.0,
-                                136.0,
-                                85.0,
-                                488.0,
-                                71.0,
-                                73.0,
-                                276.0,
-                                26.0
-                            ]
-                        },
-                        {
-                            "date": "27-12-2026",
-                            "values": [
-                                0.0,
-                                64.0,
-                                22.0,
-                                832.0,
-                                24.0,
-                                90.0,
-                                180.0,
-                                8.0
-                            ]
-                        },
-                        {
-                            "date": "28-12-2026",
-                            "values": [
-                                35.0,
-                                223.0,
-                                24.0,
-                                581.0,
-                                35.0,
-                                48.0,
-                                362.0,
-                                37.0
-                            ]
-                        }
-                    ],
-                    "id": 41,
-                    "key": "totalDeposits",
-                    "products": [
-                        {
-                            "code": "01039",
-                            "subType": "Demand Deposit",
-                            "name": "Saving Bank A/c",
-                            "type": "Deposit"
-                        },
-                        {
-                            "code": "01059",
-                            "subType": "Demand Deposit",
-                            "name": "Current A/c",
-                            "type": "Deposit"
-                        },
-                        {
-                            "code": "01069",
-                            "subType": "Demand Deposit",
-                            "name": "Cash Credit Cr Balance",
-                            "type": "Deposit"
-                        },
-                        {
-                            "code": "01099",
-                            "subType": "Demand Deposit",
-                            "name": "Other Demand Deposit ",
-                            "type": "Deposit"
-                        },
-                        {
-                            "code": "01129",
-                            "subType": "Time Deposit",
-                            "name": "term deposit ",
-                            "type": "Deposit"
-                        },
-                        {
-                            "code": "01149",
-                            "subType": "Time Deposit",
-                            "name": "Special Term Deposit ",
-                            "type": "Deposit"
-                        },
-                        {
-                            "code": "01169",
-                            "subType": "Time Deposit",
-                            "name": "Other Term Deposit ",
-                            "type": "Deposit"
-                        },
-                        {
-                            "code": "02767",
-                            "subType": "Time Deposit",
+                            "headCode": "02767",
                             "name": "Certificate of Deposit ",
-                            "type": "Deposit"
+                            "type": "Time Deposit",
+                            "value": 4.1089175E8
+                        },
+                        {
+                            "headCode": "01169",
+                            "name": "Other Term Deposit ",
+                            "type": "Time Deposit",
+                            "value": 6.063884057E9
+                        },
+                        {
+                            "headCode": "01149",
+                            "name": "Special Term Deposit ",
+                            "type": "Time Deposit",
+                            "value": 8.69104018E8
+                        },
+                        {
+                            "headCode": "01129",
+                            "name": "term deposit ",
+                            "type": "Time Deposit",
+                            "value": 1.184434484E9
+                        },
+                        {
+                            "headCode": "01069",
+                            "name": "Cash Credit Cr Balance",
+                            "type": "Demand Deposit",
+                            "value": 1.312840528E9
+                        },
+                        {
+                            "headCode": "01039",
+                            "name": "Saving Bank A/c",
+                            "type": "Demand Deposit",
+                            "value": 2.09692218E8
+                        },
+                        {
+                            "headCode": "01059",
+                            "name": "Current A/c",
+                            "type": "Demand Deposit",
+                            "value": 2.11246315E8
+                        },
+                        {
+                            "headCode": "01099",
+                            "name": "Other Demand Deposit ",
+                            "type": "Demand Deposit",
+                            "value": 8.088689798E9
                         }
                     ],
-                    "subTitle": "Total Deposit Trends ",
-                    "title": "Total Deposits"
+                    "filterOptions": [
+                        "All Deposit",
+                        "Demand Deposit",
+                        "Time Deposit"
+                    ],
+                    "id": 2,
+                    "key": "deposits",
+                    "subtitle": "Composition by category (₹ T)",
+                    "title": "Deposits"
                 },
-                "demandDeposits": {
+                "demanddeposits": {
                     "data": [
                         {
-                            "date": "22-12-2026",
-                            "values": [
-                                50.0,
-                                335.0,
-                                39.0,
-                                452.0
-                            ]
-                        },
-                        {
-                            "date": "23-12-2026",
-                            "values": [
-                                0.0,
-                                102.0,
-                                81.0,
-                                675.0
-                            ]
-                        },
-                        {
-                            "date": "24-12-2026",
-                            "values": [
-                                0.0,
-                                101.0,
-                                19.0,
-                                506.0
-                            ]
-                        },
-                        {
-                            "date": "25-12-2026",
-                            "values": [
-                                0.0,
-                                188.0,
-                                108.0,
-                                797.0
-                            ]
-                        },
-                        {
-                            "date": "26-12-2026",
-                            "values": [
-                                0.0,
-                                136.0,
-                                85.0,
-                                488.0
-                            ]
-                        },
-                        {
-                            "date": "27-12-2026",
-                            "values": [
-                                0.0,
-                                64.0,
-                                22.0,
-                                832.0
-                            ]
-                        },
-                        {
-                            "date": "28-12-2026",
-                            "values": [
-                                35.0,
-                                223.0,
-                                24.0,
-                                581.0
-                            ]
-                        }
-                    ],
-                    "id": 42,
-                    "key": "demandDeposits",
-                    "products": [
-                        {
-                            "code": "01039",
-                            "subType": "Demand Deposit",
-                            "name": "Saving Bank A/c",
-                            "type": "Deposit"
-                        },
-                        {
-                            "code": "01059",
-                            "subType": "Demand Deposit",
-                            "name": "Current A/c",
-                            "type": "Deposit"
-                        },
-                        {
-                            "code": "01069",
-                            "subType": "Demand Deposit",
+                            "headCode": "01069",
                             "name": "Cash Credit Cr Balance",
-                            "type": "Deposit"
+                            "type": "Demand Deposit",
+                            "value": 1.312840528E9
                         },
                         {
-                            "code": "01099",
-                            "subType": "Demand Deposit",
+                            "headCode": "01039",
+                            "name": "Saving Bank A/c",
+                            "type": "Demand Deposit",
+                            "value": 2.09692218E8
+                        },
+                        {
+                            "headCode": "01059",
+                            "name": "Current A/c",
+                            "type": "Demand Deposit",
+                            "value": 2.11246315E8
+                        },
+                        {
+                            "headCode": "01099",
                             "name": "Other Demand Deposit ",
-                            "type": "Deposit"
+                            "type": "Demand Deposit",
+                            "value": 8.088689798E9
                         }
                     ],
+                    "id": 3,
+                    "key": "demanddeposits",
                     "title": "Demand Deposits"
                 },
-                "timeDeposits": {
+                "timedeposits": {
                     "data": [
                         {
-                            "date": "22-12-2026",
-                            "values": [
-                                96.0,
-                                58.0,
-                                514.0,
-                                19.0
-                            ]
-                        },
-                        {
-                            "date": "23-12-2026",
-                            "values": [
-                                194.0,
-                                75.0,
-                                404.0,
-                                0.0
-                            ]
-                        },
-                        {
-                            "date": "24-12-2026",
-                            "values": [
-                                90.0,
-                                57.0,
-                                290.0,
-                                0.0
-                            ]
-                        },
-                        {
-                            "date": "25-12-2026",
-                            "values": [
-                                72.0,
-                                47.0,
-                                508.0,
-                                0.0
-                            ]
-                        },
-                        {
-                            "date": "26-12-2026",
-                            "values": [
-                                71.0,
-                                73.0,
-                                276.0,
-                                26.0
-                            ]
-                        },
-                        {
-                            "date": "27-12-2026",
-                            "values": [
-                                24.0,
-                                90.0,
-                                180.0,
-                                8.0
-                            ]
-                        },
-                        {
-                            "date": "28-12-2026",
-                            "values": [
-                                35.0,
-                                48.0,
-                                362.0,
-                                37.0
-                            ]
-                        }
-                    ],
-                    "id": 43,
-                    "key": "timeDeposits",
-                    "products": [
-                        {
-                            "code": "01129",
-                            "subType": "Time Deposit",
-                            "name": "term deposit ",
-                            "type": "Deposit"
-                        },
-                        {
-                            "code": "01149",
-                            "subType": "Time Deposit",
-                            "name": "Special Term Deposit ",
-                            "type": "Deposit"
-                        },
-                        {
-                            "code": "01169",
-                            "subType": "Time Deposit",
-                            "name": "Other Term Deposit ",
-                            "type": "Deposit"
-                        },
-                        {
-                            "code": "02767",
-                            "subType": "Time Deposit",
+                            "headCode": "02767",
                             "name": "Certificate of Deposit ",
-                            "type": "Deposit"
+                            "type": "Time Deposit",
+                            "value": 4.1089175E8
+                        },
+                        {
+                            "headCode": "01169",
+                            "name": "Other Term Deposit ",
+                            "type": "Time Deposit",
+                            "value": 6.063884057E9
+                        },
+                        {
+                            "headCode": "01149",
+                            "name": "Special Term Deposit ",
+                            "type": "Time Deposit",
+                            "value": 8.69104018E8
+                        },
+                        {
+                            "headCode": "01129",
+                            "name": "term deposit ",
+                            "type": "Time Deposit",
+                            "value": 1.184434484E9
                         }
                     ],
+                    "id": 4,
+                    "key": "timedeposits",
                     "title": "Time Deposits"
                 },
-                "loanTrends": {
+                "loans": {
+                    "activeFilter": "All Loans",
                     "data": [
                         {
-                            "date": "22-12-2026",
-                            "values": [
-                                414.0,
-                                18.0,
-                                462.0,
-                                94.0,
-                                201.0,
-                                268.0
-                            ]
-                        },
-                        {
-                            "date": "23-12-2026",
-                            "values": [
-                                289.0,
-                                256.0,
-                                434.0,
-                                80.0,
-                                93.0,
-                                350.0
-                            ]
-                        },
-                        {
-                            "date": "24-12-2026",
-                            "values": [
-                                261.0,
-                                28.0,
-                                338.0,
-                                0.0,
-                                115.0,
-                                179.0
-                            ]
-                        },
-                        {
-                            "date": "25-12-2026",
-                            "values": [
-                                317.0,
-                                41.0,
-                                371.0,
-                                86.0,
-                                235.0,
-                                84.0
-                            ]
-                        },
-                        {
-                            "date": "26-12-2026",
-                            "values": [
-                                444.0,
-                                94.0,
-                                581.0,
-                                57.0,
-                                129.0,
-                                225.0
-                            ]
-                        },
-                        {
-                            "date": "27-12-2026",
-                            "values": [
-                                238.0,
-                                136.0,
-                                693.0,
-                                56.0,
-                                124.0,
-                                212.0
-                            ]
-                        },
-                        {
-                            "date": "28-12-2026",
-                            "values": [
-                                274.0,
-                                67.0,
-                                445.0,
-                                128.0,
-                                230.0,
-                                228.0
-                            ]
-                        }
-                    ],
-                    "id": 44,
-                    "key": "loanTrends",
-                    "products": [
-                        {
-                            "code": "20159",
-                            "subType": "Loan",
-                            "name": "Bills Payable ",
-                            "type": "Loan"
-                        },
-                        {
-                            "code": "20172",
-                            "subType": "Loan",
-                            "name": "Demand Loan ",
-                            "type": "Loan"
-                        },
-                        {
-                            "code": "20190",
-                            "subType": "Loan",
-                            "name": "Cash Credit ",
-                            "type": "Loan"
-                        },
-                        {
-                            "code": "20197",
-                            "subType": "Loan",
-                            "name": "Agri Cash Credit ",
-                            "type": "Loan"
-                        },
-                        {
-                            "code": "20208",
-                            "subType": "Loan",
-                            "name": "Overdraft ",
-                            "type": "Loan"
-                        },
-                        {
-                            "code": "20239",
-                            "subType": "Loan",
+                            "headCode": "20239",
                             "name": "Term Loan Account",
-                            "type": "Loan"
+                            "type": "Loan",
+                            "value": 1.331246786E9
+                        },
+                        {
+                            "headCode": "20197",
+                            "name": "Agri Cash Credit ",
+                            "type": "Loan",
+                            "value": 1.74353455E8
+                        },
+                        {
+                            "headCode": "20190",
+                            "name": "Cash Credit ",
+                            "type": "Loan",
+                            "value": 3.157166003E9
+                        },
+                        {
+                            "headCode": "20172",
+                            "name": "Demand Loan ",
+                            "type": "Loan",
+                            "value": 8.65679967E8
+                        },
+                        {
+                            "headCode": "20208",
+                            "name": "Overdraft ",
+                            "type": "Loan",
+                            "value": 2.087229313E9
+                        },
+                        {
+                            "headCode": "20159",
+                            "name": "Bills Payable ",
+                            "type": "Loan",
+                            "value": 1.321998294E9
                         }
                     ],
-                    "subTitle": "Loans by category",
-                    "title": "Loan Trends"
+                    "filterOptions": [
+                        "All Loans"
+                    ],
+                    "id": 21,
+                    "key": "loans",
+                    "subtitle": "Loans by category",
+                    "title": "Loans"
                 }
             }
         }
     },
-    "message": "7-Day trend data loaded successfully",
+    "message": "Dashboard data loaded",
     "success": true,
-    "timestamp": "2026-12-28T13:14:13.576380500Z"
+    "timestamp": "2026-12-16T11:31:13.189945Z"
 }
 
 
@@ -548,7 +220,7 @@ GET   "/DS/dashboard/trend-data"
 
 
 // Post Api for day wise data(Static data)
-POST    DS/dashboard/dashboard-data-by-date
+POST    DS/dashboard/dashboard-static-data-by-date
 
 
 // payload
